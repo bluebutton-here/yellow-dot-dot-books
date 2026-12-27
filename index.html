@@ -99,7 +99,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(28, 1, .1, 40);
 // 一盞從左上方斜斜打下來的燈，近的地方亮、遠的地方暗；環境光只補暗部
-scene.add(new THREE.HemisphereLight('#ffffff', '#dcdde0', 2.12));
+scene.add(new THREE.HemisphereLight('#ffffff', '#e2e3e5', 2.24));
 const sun = new THREE.SpotLight('#ffffff', 1, 0, .24, .3, 2);
 const LAMP = new THREE.Vector3(-3.1, 3, 3.9);
 sun.castShadow = true;
@@ -127,7 +127,7 @@ turner.add(desk);
 const blank = new THREE.DataTexture(new Uint8Array([255,255,255,255]), 1, 1);
 blank.needsUpdate = true;
 
-// 紙紋：很細的凹凸，斜光打過才看得出來
+// 紙紋：照實體書，霧面、幾乎平滑，只留一點點凹凸
 const grain = (() => {
   const n = 256, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = c.height = n;
@@ -138,7 +138,31 @@ const grain = (() => {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.5, 2.5);
   return t;
 })();
-const PULP = {color:PAPER, roughness:1, bumpMap:grain, bumpScale:.17};
+const PULP = {color:PAPER, roughness:1, bumpMap:grain, bumpScale:.06};
+
+// 騎馬釘：整疊紙對折，書背是圓的，兩支釘子從外面釘進去，釘腳在正中間那一頁折起來
+const wire = new THREE.MeshStandardMaterial({color:'#a4a8ad', roughness:.4, metalness:.25});
+const PINS = [H * .25, -H * .25], PIN = .12;
+function pins(inside) {
+  const g = new THREE.Group();
+  for (const y of PINS) for (const k of inside ? [-1, 1] : [0]) {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(.0042, inside ? PIN * .4 : PIN, 4, 10), wire);
+    m.position.set(0, y + k * PIN * .27, 0);
+    m.rotation.z = k * .05;
+    m.castShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+function foldGeo() {  // 對折處的半圓，朝左
+  const g = new THREE.CylinderGeometry(1, 1, H, 18, 1, true, Math.PI, Math.PI);
+  g.computeVertexNormals();
+  return g;
+}
+const crown = pins(false), legs = pins(true);
+const fold = new THREE.Mesh(foldGeo(), new THREE.MeshStandardMaterial({...PULP, bumpMap:null, side:THREE.DoubleSide}));
+fold.castShadow = true;
+body.add(crown, legs, fold);
 
 let book, leaves = [], target = 0, zoomed = false, side = 'R';
 let yaw = -.35, pitch = .3, yawTo = yaw, pitchTo = pitch, pinch = 1, touched = false;
@@ -212,16 +236,21 @@ function shape() {
     const pos = l.geo.attributes.position, nor = l.geo.attributes.normal;
     const zR = (N - 1 - i) * SHEET, zL = i * SHEET;
     const z0 = lerp(zR, zL, l.p) - N * SHEET / 2;
+    // 攤開時，越底下的紙露出越多一點，書口才會像真的書那樣一層一層
+    const under = lerp(Math.max(0, i - T), Math.max(0, T - 1 - i), l.p);
+    const fan = 1 + open * .009 * Math.min(4, under);
+    const tint = 1 - open * Math.min(1, under) * (i % 2 ? .2 : .08);
+    l.front.material.color.setScalar(tint); l.back.material.color.setScalar(tint);
     let x = 0, z = 0;
     for (let k = 0; k <= SEG; k++) {
       const s = k / SEG;
-      const rest = open * (.85 * Math.exp(-s / .13) - .1 * s);
+      const rest = open * (.7 * Math.exp(-s / .24) - .09 * s);
       const lead = smooth(clamp(l.p * 1.45 - .45 * (1 - s), 0, 1));  // 紙的外緣先走，書背後到
       const a = lerp(rest, Math.PI - rest, lead);
       if (k) { x += Math.cos(a) * W / SEG; z += Math.sin(a) * W / SEG; }
       for (const row of [0, 1]) {
         const v = row * (SEG + 1) + k;
-        pos.setXYZ(v, x, row ? -H / 2 : H / 2, z + z0);
+        pos.setXYZ(v, x * fan, row ? -H / 2 : H / 2, z + z0);
         nor.setXYZ(v, -Math.sin(a), 0, Math.cos(a));
       }
     }
@@ -230,6 +259,13 @@ function shape() {
   });
   const first = smooth(clamp(T, 0, 1)), last = smooth(clamp(N - T, 0, 1));
   body.position.x = -W / 2 * (1 - first) + W / 2 * (1 - last);
+  const half = N * SHEET / 2, way = (1 - last) - (1 - first), mid = N / 2;
+  fold.visible = Math.abs(way) > .02;
+  fold.scale.set(Math.max(.0001, half * .7 * Math.abs(way)), 1, half);
+  fold.rotation.y = way > 0 ? Math.PI : 0;
+  crown.position.set(way * half * .7, 0, -(half + .001) * (1 - Math.abs(way)));
+  legs.visible = leaves[mid - 1].p > .6 && leaves[mid].p < .4;
+  legs.position.z = (mid - 1) * SHEET - half + .006;
   return open;
 }
 
@@ -263,10 +299,14 @@ function buildTable() {
     const top = new THREE.Mesh(geo, mat);
     for (const m of [block, top]) { m.castShadow = m.receiveShadow = true; m.userData.book = b; }
     top.frustumCulled = false;
-    g.add(block, top);
+    const spine = new THREE.Mesh(foldGeo(), plain), pin = pins(false);
+    spine.castShadow = spine.receiveShadow = true; spine.userData.book = b;
+    spine.position.set(-W / 2, 0, T / 2); spine.scale.set(T * .4, 1, T / 2);
+    pin.position.set(-W / 2 - T * .36, 0, T * .72);
+    g.add(block, top, spine, pin);
     g.rotation.z = turnZ[i % 4]; g.userData.up = up[i % 4];
     table.group.add(g);
-    table.books.push({b, g, geo, lift:-1, solid:[block, top]});
+    table.books.push({b, g, geo, lift:-1, solid:[block, top, spine]});
     loader.load(`books/${b.id}/01.webp`, t => {
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
       mat.map = t; wake();
@@ -294,7 +334,7 @@ function setTable(on) {
   table.group.visible = on; turner.visible = !on;
   document.body.classList.toggle('table', on);
   canvas.classList.toggle('again');
-  if (on) lamp(2.8, 1.75);
+  if (on) lamp(2.8, 1.95);
   $('hint').textContent = on ? 'tap a book to open it' : 'drag to turn the book, tap a page to flip it';
 }
 function openTable() {
@@ -361,7 +401,9 @@ function frame(dt) {
   const tan = Math.tan(camera.fov * Math.PI / 360);
   const tall = (single() && camera.aspect < .75 ? 0 : H * (zoomed ? 1.13 : 1.36)) / pinch;
   const d = Math.max(tall / 2 / tan, viewW / 2 / tan / camera.aspect);
-  lamp(1.7, lerp(1.45, 1.05, clamp(Math.hypot(yaw, pitch) / .4, 0, 1)));  // 正對時補光，紙才不會偏灰
+  // 書轉離燈的時候把燈調亮，紙才不會變灰
+  const facing = Math.abs(LAMP.x * Math.sin(yaw) + LAMP.y * Math.sin(pitch) * Math.cos(yaw) + LAMP.z * Math.cos(pitch) * Math.cos(yaw)) / LAMP.length();
+  lamp(1.7, Math.min(2.9, 1.1 / Math.max(.2, facing)));
   desk.position.z = -leaves.length * SHEET / 2 - .004;
   camera.position.set(focusX, 0, d + .1);
   camera.lookAt(focusX, 0, 0);
@@ -420,7 +462,7 @@ let travel = 0, gap = 0;
 function pick(e) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
-  return ray.intersectObjects(table.on ? table.books.flatMap(k => k.solid) : body.children)[0]?.object;
+  return ray.intersectObjects(table.on ? table.books.flatMap(k => k.solid) : leaves.flatMap(l => [l.front, l.back]))[0]?.object;
 }
 canvas.addEventListener('pointerdown', e => {
   if (!fingers.size) travel = 0;
