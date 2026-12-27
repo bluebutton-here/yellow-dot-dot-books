@@ -12,12 +12,12 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;overflow:hidden}
-header{padding:14px 20px 12px}
+header{padding:14px 20px 36px}
 nav{display:flex;flex-direction:column;align-items:flex-start}
 button{font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;padding:0 4px;cursor:pointer;touch-action:manipulation}
 button:focus-visible,canvas:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
-nav button{color:var(--soft);min-height:24px;padding:0;text-align:left}
-nav small{font-size:11px;margin-left:12px}
+nav button{color:var(--soft);min-height:18px;line-height:18px;padding:0;text-align:left}
+nav small{font-size:10px;margin-left:10px}
 nav button[aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
 main{position:relative}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline-offset:-4px}
@@ -26,14 +26,12 @@ canvas.held{cursor:grabbing}
 #msg:empty{display:none}
 footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;align-items:center}
 #where{min-width:7.5em;text-align:center;font-variant-numeric:tabular-nums}
-.turn{background:var(--paper);color:var(--dark);border-radius:3px;padding:0 18px}
-.turn:disabled{opacity:.35;cursor:default}
 #hint{flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
 /* ?white：配合個人網站的白底版本 */
 .white{color-scheme:light;--bg:#fff;--ink:rgb(0 0 0 / .75);--soft:rgb(0 0 0 / .6);--paper:none;--dark:var(--ink);font-size:14px;font-family:"Inter","Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .white nav button.over,.white nav button[aria-pressed=true]{color:#f00;text-decoration:none}
 @media(hover:hover){.white button:not(:disabled):hover{color:#f00}}
-.white nav button{font-size:13px}.white footer button,.white #where{font-size:12px}.white #hint{font-size:11px}
+.white nav button{font-size:11px}.white footer button,.white #where{font-size:12px}.white #hint{font-size:11px}
 .white button:focus-visible,.white canvas:focus-visible{outline-color:#f00}
 canvas{animation:in .35s ease-out}canvas.again{animation-name:in2}
 @keyframes in{from{opacity:0}}@keyframes in2{from{opacity:0}}
@@ -42,8 +40,8 @@ canvas{animation:in .35s ease-out}canvas.again{animation-name:in2}
 .table footer>:not(#hint){display:none}.table canvas{cursor:default}.table canvas.over{cursor:pointer}
 .white canvas{filter:drop-shadow(0 0 .6px rgb(20 22 26 / .4))}  /* 只是一條髮絲般的紙邊，不是光暈 */
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
-@media(max-width:600px){header{padding:12px 16px 8px}nav button{min-height:32px}footer{padding:0 8px 12px}.turn{padding:0 4px;white-space:nowrap}
-footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next{grid-column:span 2}#zoom,#reset,#all{grid-column:span 2}#hint{grid-column:1/-1}}
+@media(max-width:600px){header{padding:12px 16px 24px}nav button{min-height:26px}footer{padding:0 8px 12px}
+footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0}#where{min-width:0}#hint{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -55,12 +53,9 @@ footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next
   <div id="msg">opening the book…</div>
 </main>
 <footer>
-  <button class="turn" id="prev">previous page</button>
   <span id="where" aria-live="polite"></span>
-  <button class="turn" id="next">next page</button>
   <button id="zoom" aria-pressed="false">zoom</button>
-  <button id="reset">reset</button>
-  <button id="all">all books</button>
+  <button id="all">desk</button>
   <p id="hint"></p>
 </footer>
 <script type="module">
@@ -426,8 +421,6 @@ function label() {
   const spread = target === 1 ? 'title page' : target === N - 1 ? 'colophon' : l < 1 ? `P${r}` : `P${l}.${r}`;
   const page = target === 1 || target === N - 1 ? spread : side === 'R' ? `P${r}` : l < 1 ? 'blank' : `P${l}`;
   $('where').textContent = target === 0 ? 'cover' : end ? 'back cover' : single() ? page : spread;
-  $('prev').disabled = target === 0;
-  $('next').disabled = end;
   $('zoom').setAttribute('aria-pressed', zoomed);
   $('zoom').textContent = zoomed ? 'whole book' : 'zoom';
 }
@@ -445,10 +438,7 @@ function turn(dir) {
 function face() { yawTo = Math.round(yawTo / (2 * Math.PI)) * 2 * Math.PI; pitchTo = 0; pinch = 1; wake(); }
 function setZoom(on) { zoomed = on; if (on) { side = target > 1 ? 'L' : 'R'; face(); } pinch = 1; label(); wake(); }
 
-$('prev').onclick = () => turn(-1);
-$('next').onclick = () => turn(1);
 $('zoom').onclick = () => setZoom(!zoomed);
-$('reset').onclick = face;
 $('all').onclick = () => { location.hash = 'all'; };
 addEventListener('keydown', e => {
   if (table.on) return;
@@ -462,7 +452,7 @@ let travel = 0, gap = 0;
 function pick(e) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
-  return ray.intersectObjects(table.on ? table.books.flatMap(k => k.solid) : leaves.flatMap(l => [l.front, l.back]))[0]?.object;
+  return ray.intersectObjects(table.on ? table.books.flatMap(k => k.solid) : leaves.flatMap(l => [l.front, l.back]))[0];
 }
 canvas.addEventListener('pointerdown', e => {
   if (!fingers.size) travel = 0;
@@ -473,7 +463,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   const was = fingers.get(e.pointerId);
-  if (!was) { if (table.on && e.pointerType === 'mouse') point(pick(e)?.userData.book || null); return; }
+  if (!was) { if (table.on && e.pointerType === 'mouse') point(pick(e)?.object.userData.book || null); return; }
   const dx = e.clientX - was[0], dy = e.clientY - was[1];
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   travel += Math.hypot(dx, dy);
@@ -494,13 +484,17 @@ canvas.addEventListener('pointerleave', () => table.on && point(null));
 const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) canvas.classList.remove('held'); };
 canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('pointerup', e => {
-  const single = fingers.size === 1 && fingers.has(e.pointerId);
+  const lone = fingers.size === 1 && fingers.has(e.pointerId);
   release(e);
-  if (!single || travel > 6) return;
+  if (!lone || travel > 6) return;
+  if (!table.on && single()) {  // 手機放大時一次一頁：點右半邊往後，左半邊往前
+    const r = canvas.getBoundingClientRect();
+    return turn(e.clientX - r.left > r.width / 2 ? 1 : -1);
+  }
   const hit = pick(e);
   if (!hit) return;
-  if (table.on) location.hash = hit.userData.book.id;
-  else turn(hit.userData.leaf < target ? -1 : 1);
+  if (table.on) location.hash = hit.object.userData.book.id;
+  else turn(body.worldToLocal(hit.point).x < 0 ? -1 : 1);  // 書溝左邊往前翻，右邊往後翻
 });
 
 new ResizeObserver(() => {
