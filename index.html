@@ -40,7 +40,7 @@ canvas{animation:in .35s ease-out}canvas.again{animation-name:in2}
 @media(prefers-reduced-motion:reduce){canvas{animation:none}}
 /* 桌面：所有書攤在桌上 */
 .table footer>:not(#hint){display:none}.table canvas{cursor:default}.table canvas.over{cursor:pointer}
-.white canvas{filter:drop-shadow(0 0 .6px rgb(20 22 26 / .4))}  /* 只是一條髮絲般的紙邊，不是光暈 */
+.white canvas{filter:drop-shadow(0 0 .6px rgb(70 60 48 / .34))}  /* 只是一條髮絲般的紙邊，不是光暈 */
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
 @media(max-width:600px){header{padding:12px 16px 24px}nav button{min-height:26px}footer{padding:0 8px 12px}
 footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0}#where{min-width:0}#hint{grid-column:1/-1}}
@@ -101,6 +101,70 @@ try { renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true}); 
 catch (e) { $('msg').textContent = 'This browser cannot show 3D. Please try another one.'; throw e; }
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+// 影子不要顆粒：three 內建只取 5 點再加雜訊，這裡改成固定取 20 點
+{
+  const c = THREE.ShaderChunk, a = c.shadowmap_pars_fragment.indexOf('float phi ='), b = c.shadowmap_pars_fragment.indexOf(') * 0.2;', a);
+  if (a > 0 && b > 0) c.shadowmap_pars_fragment = c.shadowmap_pars_fragment.slice(0, a) + `shadow = 0.;
+    for (int q = 0; q < 20; q ++) shadow += texture(shadowMap, vec3(shadowCoord.xy + vogelDiskSample(q, 20, 0.) * radius, shadowCoord.z));
+    shadow /= 20.;` + c.shadowmap_pars_fragment.slice(b + 8);
+}
+// 桌上的影子：照她給的書本攝影，偏暖的灰。貼著書的地方窄而深，離桌越高越淡越散
+// 先在一張小圖上算好（每點取樣的方向輪流轉，再用 4×4 平均抹掉），所以不會有顆粒，也不吃力
+const SHADE = 768, shade = new THREE.WebGLRenderTarget(SHADE, SHADE, {depthBuffer:false});
+const cast = new THREE.ShaderMaterial({
+  depthTest:false, depthWrite:false, blending:THREE.NoBlending,
+  uniforms:{map:{value:null}, to:{value:new THREE.Matrix4()}, back:{value:new THREE.Matrix4()}, plane:{value:new THREE.Vector4()}, from:{value:new THREE.Vector3()}, span:{value:4}},
+  vertexShader:'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader:`precision highp sampler2DShadow;
+    varying vec2 at; uniform sampler2DShadow map; uniform mat4 to, back; uniform vec4 plane; uniform vec3 from; uniform float span;
+    vec2 disk(int i, float n, float turn) { float r = sqrt((float(i) + .5) / n), a = float(i) * 2.39996323 + turn; return vec2(cos(a), sin(a)) * r; }
+    float deep(vec3 p) { vec4 q = to * vec4(p, 1.); return min(q.z / q.w, .9999); }  // 超出燈光範圍的桌面不算影子
+    void main() {
+      vec4 q = back * vec4(at, 1., 1.); vec3 ray = normalize(q.xyz / q.w - from);
+      vec3 p = from - ray * (dot(plane.xyz, from) + plane.w) / dot(plane.xyz, ray);  // 桌面上的這一點
+      vec2 cell = mod(floor(gl_FragCoord.xy), 4.);
+      float turn = (cell.x * 4. + cell.y + .5) / 16. * 6.2831853 * 7., z = deep(p - ray * .012);
+      vec4 up = vec4(deep(p - ray * .08), deep(p - ray * .2), deep(p - ray * .45), deep(p - ray * .9));
+      float hit = 0., high = 0.;  // 擋光的東西離桌面多高
+      for (int i = 0; i < 10; i ++) {
+        vec2 o = at + disk(i, 10., turn) * .16 / span;
+        hit += 1. - texture(map, vec3(o, z));
+        high += dot(vec4(1.) - vec4(texture(map, vec3(o, up.x)), texture(map, vec3(o, up.y)), texture(map, vec3(o, up.z)), texture(map, vec3(o, up.w))), vec4(.08, .12, .25, .45));
+      }
+      if (hit < .001) { gl_FragColor = vec4(0.); return; }
+      high /= hit;
+      float r = (.024 + min(high, .9) * .17) / span, dark = 0.;
+      for (int i = 0; i < 24; i ++) dark += 1. - texture(map, vec3(at + disk(i, 24., turn) * r, z));
+      gl_FragColor = vec4(dark / 24. * mix(1., .42, smoothstep(.03, .8, high)));
+    }`});
+const caster = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), cast), castScene = new THREE.Scene(), castCam = new THREE.Camera();
+caster.frustumCulled = false; castScene.add(caster);
+function ground(size) {
+  const m = new THREE.ShaderMaterial({
+    transparent:true, opacity:.42,
+    uniforms:{map:{value:shade.texture}, to:{value:new THREE.Matrix4()}, dark:{value:.42}},
+    vertexShader:'uniform mat4 to; varying vec4 at; void main() { vec4 w = modelMatrix * vec4(position, 1.); at = to * w; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader:`uniform sampler2D map; uniform float dark; varying vec4 at;
+      void main() {
+        vec2 p = at.xy / at.w; if (at.w <= 0. || p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || at.z > at.w) discard;
+        float s = 0.; for (int x = 0; x < 4; x ++) for (int y = 0; y < 4; y ++) s += texture2D(map, p + (vec2(x, y) - 1.5) / ${SHADE}.).r;
+        gl_FragColor = vec4(.263, .192, .114, s / 16. * dark);
+      }`});
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m), up = new THREE.Vector3(), spot = new THREE.Vector3();
+  mesh.onBeforeRender = () => {
+    const depth = sun.shadow.map && sun.shadow.map.depthTexture; if (!depth) return;
+    const u = cast.uniforms;
+    up.set(0, 0, 1).transformDirection(mesh.matrixWorld); spot.setFromMatrixPosition(mesh.matrixWorld);
+    u.map.value = depth; u.to.value.copy(sun.shadow.matrix); u.back.value.copy(sun.shadow.matrix).invert();
+    u.plane.value.set(up.x, up.y, up.z, -up.dot(spot)); u.from.value.setFromMatrixPosition(sun.matrixWorld);
+    u.span.value = 2 * u.from.value.distanceTo(sun.target.position) * Math.tan(sun.angle);
+    m.uniforms.to.value.copy(sun.shadow.matrix); m.uniforms.dark.value = m.opacity; m.uniformsNeedUpdate = true;
+    const was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(shade); renderer.render(castScene, castCam);
+    renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = auto;
+  };
+  return mesh;
+}
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(28, 1, .1, 40);
@@ -139,8 +203,8 @@ const body = new THREE.Group();    // 闔上時把書移到正中間
 turner.add(body);
 scene.add(turner);
 // 桌面：看不見，只接書落下來的影子，跟著書一起轉
-const desk = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({color:'#14161a', opacity:.24}));
-desk.receiveShadow = true; desk.renderOrder = -999;
+const desk = ground(12);
+desk.renderOrder = -999;
 turner.add(desk);
 
 const blank = new THREE.DataTexture(new Uint8Array([255,255,255,255]), 1, 1);
@@ -369,6 +433,7 @@ function layBlock(lines) {
   pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = air.needsUpdate = true;
 }
 function makeLeaf(i) {
+  // 書溝：靠近中線慢慢暗下去，最裡面一條細而深的線
   const cut = cuts(SEG, bw, bh, book.glue ? ROUND : 0, book.glue ? 1.6 : 2), geo = sheetGeo(SEG, bw, bh, cut), last = book.pages / 2 + 1, cover = book.glue && (i === 0 || i === last);
   const kind = stock(book, i), fly = book.fly?.[i], wrap = !book.glue && kind.t > SHEET, thick = cover || fly || wrap;
   const base = {...PULP, shadowSide:THREE.DoubleSide, color:kind.tone, ...(book.trace?.includes(i) && VELLUM), ...(wrap && COTTON)};
@@ -379,7 +444,10 @@ function makeLeaf(i) {
     [fm, bm] = i ? [kraftMat('ci', {}), flip(kraftMat('cb', {}))] : [coverMat({}), flip(kraftMat('ci', {}))];
   } else { fm = mat(THREE.FrontSide); bm = mat(THREE.BackSide); }
   if (kind === STOCK.trace) (book.verso.includes(i) ? fm : bm).opacity = .88;  // 沒印字的那一面看起來比較不透明
-  const geoB = thick ? geo.clone() : geo;
+  const geoB = thick ? geo.clone() : geo, tones = [], deep = cut.sk.map(s => { const d = s * bw; return .34 * Math.exp(-d / .014) + .13 * Math.exp(-d / .11); });
+  for (const row of [0, 1]) for (const d of deep) tones.push(1 - d, 1 - d * 1.05, 1 - d * 1.12);
+  const outer = i === 0 ? geo : i === last ? geoB : null;
+  for (const [g, m] of [[geo, fm], [geoB, bm]]) if (g !== outer) { g.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3)); m.vertexColors = true; }
   const front = new THREE.Mesh(geo, fm), back = new THREE.Mesh(geoB, bm);
   let rim = null;
   if (book.glue || wrap) {  // 每張紙都有側面，書口才是一疊實實在在的紙
@@ -946,7 +1014,7 @@ function frameSheet(dt) {
   const tan = Math.tan(camera.fov * Math.PI / 360);
   const d = Math.max(box[1] / pinch / tan, viewW / 2 / tan / camera.aspect);
   lampFor(2.4);
-  desk.material.opacity = .22;
+  desk.material.opacity = .42;
   desk.position.z = -.005;  // 信封紙很薄，幾乎貼著桌面
   desk.visible = Math.cos(yaw) * Math.cos(pitch) > 0;
   camera.position.set(box[2], box[3], d + .1);
@@ -972,8 +1040,7 @@ function buildTable() {
   const paper = o => new THREE.MeshStandardMaterial({...PULP, ...o});
   const plain = paper(), edge = t => paper({map:t, bumpMap:null}), sideX = edge(strips(true)), sideY = edge(strips(false));
   // 桌面只接影子，底色還是網站的白
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({color:'#14161a', opacity:.24}));
-  floor.receiveShadow = true;
+  const floor = ground(30);
   table.group.add(floor);
   const turnZ = [.11, -.06, .05, -.12], up = [.05, -.07, .06, -.03];
   BOOKS.forEach((b, i) => {
@@ -1287,7 +1354,7 @@ function frame(dt) {
   lampFor(1.7);
   sun.angle = Math.max(.2, Math.atan((Math.hypot(bw + out, bh / 2) + .3) / .8 / sun.position.length()));  // 拉頁拉開時燈也要照得到
   desk.visible = true;
-  desk.material.opacity = (book.glue ? .27 : .22) * smooth(clamp(Math.cos(yaw) * Math.cos(pitch) * 1.5 - .3, 0, 1));  // 書轉到側面時影子淡掉
+  desk.material.opacity = .42 * smooth(clamp(Math.cos(yaw) * Math.cos(pitch) * 1.5 - .3, 0, 1));  // 書轉到側面時影子淡掉
   desk.position.z = -leaves.reduce((a, l) => a + l.t, 0) / 2 - .004;
   camera.position.set(focusX, 0, d + .1);
   camera.lookAt(focusX, 0, 0);
