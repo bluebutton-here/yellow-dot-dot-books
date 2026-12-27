@@ -24,6 +24,7 @@ header,.front footer{z-index:0}  /* 書和照片都蓋在文字上面；只有�
 canvas{position:absolute;z-index:1;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline-offset:-4px}
 canvas.held{cursor:grabbing}
 .sheet canvas,.sheet canvas.held{cursor:default}
+.sheet:not(.front) canvas{cursor:grab;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}.sheet:not(.front) canvas.held{cursor:grabbing}
 #msg{position:absolute;z-index:3;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none}
 #msg:empty{display:none}
 footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;align-items:center}
@@ -1014,6 +1015,11 @@ function frameSheet(dt) {
   // 信封的大小從頭到尾固定，旁邊一開始就留好放照片的空位
   const k = sheet.focus, near = k === 'paper' ? (sheet.photos.every(k => k.awayTo) ? [.6, .43, sheet.x + .02, sheet.y] : [.886, .671, sheet.x, sheet.y])
     : [(k.w * Math.abs(Math.cos(k.ang)) + k.h * Math.abs(Math.sin(k.ang))) * .56, (k.h * Math.abs(Math.cos(k.ang)) + k.w * Math.abs(Math.sin(k.ang))) * .56, k.x, k.y];
+  if (k === 'paper' && !narrow) {  // 信封紙整張都要看得到，不能被畫面底部切掉
+    const sh = stage.clientHeight || 1, ch = canvas.clientHeight || 1;
+    near[1] = Math.max(near[1], 1.07 * sh / ch); near[2] = sheet.x;
+    near[3] += (ch / 2 - stage.offsetTop - sh / 2) / sh * 2 * near[1];
+  }
   const box = (narrow ? [1.62, 1.8, 0, -.25] : [2.1, 1.46, .1, 0]).map((v, i) => lerp(v, near[i], nearer));
   const tip = Math.max(Math.abs(Math.sin(spun.x)), Math.abs(Math.sin(spun.y))), high = k === 'paper' ? pile.position.z : k.mesh.position.z;
   if (tip) { box[0] *= 1 + tip * .12; box[1] *= 1 + tip * .12; }  // 立起來時靠近鏡頭的那一邊會變大，退後一點才不會切到
