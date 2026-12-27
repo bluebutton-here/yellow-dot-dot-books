@@ -27,7 +27,7 @@ canvas.held{cursor:grabbing}
 .sheet:not(.front) canvas{cursor:grab;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}.sheet:not(.front) canvas.held{cursor:grabbing}
 #msg{position:absolute;z-index:3;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none}
 #msg:empty{display:none}
-footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;align-items:center}
+footer{padding:0 16px 40px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;align-items:center}
 #where{min-width:7.5em;text-align:center;font-variant-numeric:tabular-nums}
 #hint{text-wrap:balance;flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
 /* ?white：配合個人網站的白底版本 */
@@ -43,7 +43,7 @@ canvas{animation:in .35s ease-out}canvas.again{animation-name:in2}
 .table footer>:not(#hint){display:none}.table canvas{cursor:default}.table canvas.over{cursor:pointer}
 .white canvas{filter:drop-shadow(0 0 .6px rgb(70 60 48 / .34))}  /* 只是一條髮絲般的紙邊，不是光暈 */
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
-@media(max-width:600px){header{padding:12px 16px 24px}nav button{min-height:26px}footer{padding:0 8px 12px}
+@media(max-width:600px){header{padding:12px 16px 24px}nav button{min-height:26px}footer{padding:0 8px 30px}
 footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0}#where{min-width:0}#hint{grid-column:1/-1}}
 </style>
 </head>
@@ -301,27 +301,58 @@ let viewW = W, focusX = 0, awake = true, loadId = 0;
 // 描圖紙慢慢掀起來：貼著下一頁時很清楚，離得越遠越霧、越散；背光時光會透過來
 // 先把沒有這張紙的畫面畫好、留下來，再從紙上看過去
 const veil = {leaf:null, map:{value:null}, res:{value:new THREE.Vector2()}, px:{value:500}};
+// 80 磅描圖紙：霧面、光滑、不反光，立在空中看得到背後，整張蒙著一層均勻的霧。紙漿的雲紋極淡
+const pulpy = (() => {
+  const n = 512, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = n;
+  g.fillStyle = '#808080'; g.fillRect(0, 0, n, n);
+  const around = (x, y, r, draw) => { for (const a of [-n, 0, n]) for (const b of [-n, 0, n]) if (x + a > -r && x + a < n + r && y + b > -r && y + b < n + r) draw(x + a, y + b); };
+  for (const [many, r0, r1, a] of [[260, 26, 60, .10], [1500, 8, 20, .10], [5200, 2.5, 6, .11]]) for (let i = 0; i < many; i++) {
+    const x = Math.random() * n, y = Math.random() * n, r = r0 + Math.random() * (r1 - r0), v = Math.random() < .5 ? 0 : 255;
+    around(x, y, r, (x, y) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${v},${v},${v},${a})`); q.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); });
+  }
+  g.lineWidth = .8; g.lineCap = 'round';
+  for (let i = 0; i < 1500; i++) {
+    const x = Math.random() * n, y = Math.random() * n, l = 5 + Math.random() * 16, a = Math.random() * 6.3, b = a + (Math.random() - .5) * 1.6;
+    g.strokeStyle = Math.random() < .5 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.11)';
+    around(x, y, 24, (x, y) => { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, x + Math.cos(b) * l, y + Math.sin(b) * l); g.stroke(); });
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+})();
 function sheer(m, on) {
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, {veilOn:on, veilMap:veil.map, veilRes:veil.res, veilPx:veil.px});
-    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float far; varying float vFar;\nvoid main() { vFar = far;');
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float veilOn, veilPx; uniform sampler2D veilMap; uniform vec2 veilRes; varying float vFar;\nvoid main() {')
+    Object.assign(sh.uniforms, {pulpy:{value:pulpy}, veilOn:on, veilMap:veil.map, veilRes:veil.res, veilPx:veil.px});
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float far; varying float vFar; varying vec2 vSheet;\nvoid main() { vFar = far; vSheet = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float veilOn, veilPx; uniform sampler2D veilMap; uniform vec2 veilRes; uniform sampler2D pulpy; varying float vFar; varying vec2 vSheet;\nvoid main() {')
       .replace('#include <opaque_fragment>', `
+        float cloud = texture2D(pulpy, vSheet * vec2(1.05, 2.45) * 1.15).r - .5, ink = smoothstep(.04, .4, 1. - dot(diffuseColor.rgb, vec3(.333)));
+        #ifdef USE_MAP
+        float pool = dot(textureLod(map, vMapUv, 3.2).rgb - texture2D(map, vMapUv).rgb, vec3(.333));
+        outgoingLight *= 1. - .4 * clamp(pool, 0., .5);  // 油墨在邊緣積得深一點
+        #endif
+        vec2 rim = min(vec2(1. - vSheet.x, .5 - abs(vSheet.y - .5)) * vec2(1.05, 2.45), .02);
+        float thin = 1. - smoothstep(0., .007, min(rim.x, rim.y));
+        outgoingLight *= 1. + cloud * .02 - thin * .06;
         #if NUM_SPOT_LIGHTS > 0
         vec3 lampAt = spotLights[0].position + vViewPosition;
-        outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * spotLights[0].color / dot(lampAt, lampAt) * 1.05 * max(0., dot(-normal, normalize(lampAt)));
+        outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * spotLights[0].color / dot(lampAt, lampAt) * .8 * (1. + cloud * .3) * max(0., dot(-normal, normalize(lampAt)));
+        // 翻起來的描圖紙前後都透光，沿著弧面只有一道平緩的明暗，不會出現亮帶
+        if (veilOn > .5) {
+          float c = dot(normal, normalize(lampAt));
+          vec3 even = reflectedLight.indirectDiffuse + diffuseColor.rgb * RECIPROCAL_PI * spotLights[0].color / dot(lampAt, lampAt) * (.49 + .17 * c) * (1. + cloud * .04);
+          outgoingLight = mix(outgoingLight, even * (1. - thin * .06), veilOn - 1.);
+        }
         #endif
         if (veilOn > .5) {
-          float d = max(vFar, 0.), wide = min(d * .16, .11) * veilPx, lod = max(0., log2(wide / 2.6));
+          float d = max(vFar, 0.), wide = min(d * .07, .05) * veilPx, lod = max(0., log2(wide / 2.6));
           vec4 seen = vec4(0.);
           for (int i = 0; i < 24; i ++) {
             float q = sqrt((float(i) + .5) / 24.) * wide, a = float(i) * 2.39996323;
             seen += textureLod(veilMap, (gl_FragCoord.xy + vec2(cos(a), sin(a)) * q) / veilRes, lod);
           }
           seen /= 24.;
-          vec3 ink = sRGBTransferOETF(vec4(max(outgoingLight, 0.), 1.)).rgb;
-          float body = mix(diffuseColor.a, .84, 1. - exp(-d * 2.6));
-          outgoingLight = sRGBTransferEOTF(vec4(clamp(mix(seen.rgb + 1. - seen.a, ink, body), 0., 1.), 1.)).rgb;
+          vec3 face = sRGBTransferOETF(vec4(max(outgoingLight, 0.), 1.)).rgb;
+          float body = clamp(mix(diffuseColor.a, .5, 1. - exp(-d * 3.)) - cloud * .06 + ink * .16, 0., .96);
+          outgoingLight = sRGBTransferEOTF(vec4(clamp(mix(seen.rgb + 1. - seen.a, face, body), 0., 1.), 1.)).rgb;
           diffuseColor.a = 1.;
         }
         #include <opaque_fragment>`);
@@ -341,7 +372,7 @@ function peek() {  // 沒有這張描圖紙的畫面
   renderer.render(scene, camera); renderer.copyFramebufferToTexture(veil.map.value);
   parts.forEach(m => { m.visible = true; });
 }
-const VELLUM = {color:'#f7f8f8', transparent:true, opacity:.76, bumpMap:null, roughness:.75};
+const VELLUM = {color:'#f7f8f8', transparent:true, opacity:.64, bumpMap:null, roughness:1};
 const kraft = o => new THREE.MeshStandardMaterial({color:PAPER, roughness:1, map:blank, shadowSide:THREE.DoubleSide, ...o});
 // 封面：水洗牛皮紙是霧的、有皺；上面那層黑色膠膜會反光，鞋印的紋路是凸的
 function coverMat(o) {
@@ -357,7 +388,7 @@ const GREY = '#e0dbd2';
 const THICK = .09, COVER = .01, ROUND = .034;  // 整本約 0.9 公分；封面、封底各約 1 mm（要改厚度就改這裡）；書口的角是圓的
 const STOCK = {
   cover:{t:COVER, bend:.12, tone:'#a67d4f'}, grey:{t:.00099, bend:1, tone:'#f6f3ea'},
-  trace:{t:.0009, bend:.8, tone:'#f7f8f8'}, fold:{t:.0024, bend:.85, tone:'#f6f3ea'}, fly:{t:.0018, bend:.3, tone:'#ffffff'},
+  trace:{t:.0008, bend:.62, tone:'#f7f8f8'}, fold:{t:.0024, bend:.85, tone:'#f6f3ea'}, fly:{t:.0018, bend:.3, tone:'#ffffff'},
 };
 for (const k in STOCK) if (k !== 'cover') STOCK[k].t *= (THICK - 2 * COVER) / .0799;  // 內頁分剩下的厚度
 function stock(b, i) {
@@ -490,7 +521,7 @@ function makeLeaf(i) {
     const flip = m => { m.side = THREE.BackSide; m.userData.flip = true; return m; };
     [fm, bm] = i ? [kraftMat('ci', {}), flip(kraftMat('cb', {}))] : [coverMat({}), flip(kraftMat('ci', {}))];
   } else { fm = mat(THREE.FrontSide); bm = mat(THREE.BackSide); }
-  if (kind === STOCK.trace) (book.verso.includes(i) ? fm : bm).opacity = .88;  // 沒印字的那一面看起來比較不透明
+  if (kind === STOCK.trace) (book.verso.includes(i) ? fm : bm).opacity = .74;  // 沒印字的那一面看起來比較不透明
   const seeOn = {value:0};
   if (kind === STOCK.trace) { sheer(fm, seeOn); sheer(bm, seeOn); geo.setAttribute('far', new THREE.Float32BufferAttribute(2 * (SEG + 1), 1)); }
   const geoB = thick ? geo.clone() : geo, tones = [], deep = cut.sk.map(s => { const d = s * bw; return .34 * Math.exp(-d / .014) + .13 * Math.exp(-d / .11); });
@@ -1444,7 +1475,7 @@ function frame(dt) {
   desk.position.z = -leaves.reduce((a, l) => a + l.t, 0) / 2 - .004;
   camera.position.set(focusX, 0, d + .1);
   camera.lookAt(focusX, 0, 0);
-  if (veil.leaf) { peek(); veil.leaf.seeOn.value = 1; }
+  if (veil.leaf) { peek(); { const q = veil.leaf.p; veil.leaf.seeOn.value = 1 + smooth(clamp(Math.min(q, 1 - q) / .18, 0, 1)); } }
   renderer.render(scene, camera);
   return moving;
 }
