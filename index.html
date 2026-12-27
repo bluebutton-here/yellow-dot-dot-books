@@ -35,13 +35,12 @@ footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 @media(hover:hover){.white button:not(:disabled):hover{color:#f00}}
 .white nav button{font-size:13px}.white footer button,.white #where{font-size:12px}.white #hint{font-size:11px}
 .white button:focus-visible,.white canvas:focus-visible{outline-color:#f00}
-.white canvas{filter:drop-shadow(0 14px 16px rgb(28 30 34 / .3)) drop-shadow(0 0 1px rgb(28 30 34 / .35))}
 canvas{animation:in .35s ease-out}canvas.again{animation-name:in2}
 @keyframes in{from{opacity:0}}@keyframes in2{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){canvas{animation:none}}
 /* 桌面：所有書攤在桌上 */
 .table footer>:not(#hint){display:none}.table canvas{cursor:default}.table canvas.over{cursor:pointer}
-.white.table canvas{filter:drop-shadow(0 0 1px rgb(28 30 34 / .3))}
+.white canvas{filter:drop-shadow(0 0 .6px rgb(20 22 26 / .4))}  /* 只是一條髮絲般的紙邊，不是光暈 */
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
 @media(max-width:600px){header{padding:12px 16px 8px}nav button{min-height:32px}footer{padding:0 8px 12px}.turn{padding:0 4px;white-space:nowrap}
 footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next{grid-column:span 2}#zoom,#reset,#all{grid-column:span 2}#hint{grid-column:1/-1}}
@@ -99,24 +98,47 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(28, 1, .1, 40);
-scene.add(new THREE.HemisphereLight('#ffffff', '#d3d4d6', 1.92));
-const sun = new THREE.DirectionalLight('#ffffff', 1.5);
-sun.position.set(-1.6, 2.2, 3.4);
+// 一盞從左上方斜斜打下來的燈，近的地方亮、遠的地方暗；環境光只補暗部
+scene.add(new THREE.HemisphereLight('#ffffff', '#dcdde0', 2.12));
+const sun = new THREE.SpotLight('#ffffff', 1, 0, .24, .3, 2);
+const LAMP = new THREE.Vector3(-3.1, 3, 3.9);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, {left:-1.5, right:1.5, top:1.5, bottom:-1.5, near:.5, far:9});
-sun.shadow.bias = -.0012;
+sun.shadow.bias = -.0006;
 sun.shadow.normalBias = .006;
-sun.shadow.radius = 5;
+sun.shadow.radius = 7;
+function lamp(far, power) {  // far：燈離桌面幾倍遠
+  sun.position.copy(LAMP).multiplyScalar(far);
+  sun.angle = far > 2 ? .24 : .2;
+  sun.intensity = power * sun.position.lengthSq();
+  sun.shadow.camera.near = sun.position.length() - 3.6; sun.shadow.camera.far = sun.position.length() + 4;
+}
 scene.add(sun);
 
 const turner = new THREE.Group();  // 使用者轉動的是這一層
 const body = new THREE.Group();    // 闔上時把書移到正中間
 turner.add(body);
 scene.add(turner);
+// 桌面：看不見，只接書落下來的影子，跟著書一起轉
+const desk = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({color:'#14161a', opacity:.24}));
+desk.receiveShadow = true;
+turner.add(desk);
 
 const blank = new THREE.DataTexture(new Uint8Array([255,255,255,255]), 1, 1);
 blank.needsUpdate = true;
+
+// 紙紋：很細的凹凸，斜光打過才看得出來
+const grain = (() => {
+  const n = 256, c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = n;
+  const d = g.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) { const v = 128 + (Math.random() - .5) * 150; d.data.set([v, v, v, 255], i * 4); }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.5, 2.5);
+  return t;
+})();
+const PULP = {color:PAPER, roughness:1, bumpMap:grain, bumpScale:.17};
 
 let book, leaves = [], target = 0, zoomed = false, side = 'R';
 let yaw = -.35, pitch = .3, yawTo = yaw, pitchTo = pitch, pinch = 1, touched = false;
@@ -124,7 +146,7 @@ let viewW = W, focusX = 0, awake = true, loadId = 0;
 
 function makeLeaf(i) {
   const geo = new THREE.PlaneGeometry(W, H, SEG, 1);
-  const mat = s => new THREE.MeshStandardMaterial({color:PAPER, roughness:.95, side:s, map:blank, shadowSide:THREE.DoubleSide});
+  const mat = s => new THREE.MeshStandardMaterial({...PULP, side:s, map:blank, shadowSide:THREE.DoubleSide});
   const front = new THREE.Mesh(geo, mat(THREE.FrontSide));
   const back = new THREE.Mesh(geo, mat(THREE.BackSide));
   for (const m of [front, back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.leaf = i; body.add(m); }
@@ -225,23 +247,15 @@ function strips(across) {
   return t;
 }
 function buildTable() {
-  const paper = o => new THREE.MeshStandardMaterial({color:PAPER, roughness:.95, ...o});
-  const plain = paper(), edge = t => paper({map:t, emissive:'#ffffff', emissiveMap:t, emissiveIntensity:.3}), sideX = edge(strips(true)), sideY = edge(strips(false));
+  const paper = o => new THREE.MeshStandardMaterial({...PULP, ...o});
+  const plain = paper(), edge = t => paper({map:t, bumpMap:null}), sideX = edge(strips(true)), sideY = edge(strips(false));
   // 桌面只接影子，底色還是網站的白
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({opacity:.2}));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({color:'#14161a', opacity:.24}));
   floor.receiveShadow = true;
   table.group.add(floor);
-  // 貼著書邊的一圈柔影
-  const c = document.createElement('canvas'); c.width = 180; c.height = 270;
-  const g = c.getContext('2d');
-  g.shadowColor = 'rgb(28 30 34 / .55)'; g.shadowBlur = 26; g.shadowOffsetX = 1000;
-  g.fillRect(40 - 1000, 40, 100, 190);
-  const soft = new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false});
   const turnZ = [.07, -.05, .035, -.08], up = [.05, -.07, .06, -.03];
   BOOKS.forEach((b, i) => {
     const g = new THREE.Group();
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.8, H * 270 / 190), soft);
-    glow.position.set(.02, -.03, .002);
     const block = new THREE.Mesh(new THREE.BoxGeometry(W, H, T), [sideX, plain, sideY, sideY, plain, plain]);
     block.position.z = T / 2;
     const geo = new THREE.PlaneGeometry(W, H, LIFT, 1);
@@ -249,7 +263,7 @@ function buildTable() {
     const top = new THREE.Mesh(geo, mat);
     for (const m of [block, top]) { m.castShadow = m.receiveShadow = true; m.userData.book = b; }
     top.frustumCulled = false;
-    g.add(glow, block, top);
+    g.add(block, top);
     g.rotation.z = turnZ[i % 4]; g.userData.up = up[i % 4];
     table.group.add(g);
     table.books.push({b, g, geo, lift:-1, solid:[block, top]});
@@ -280,9 +294,7 @@ function setTable(on) {
   table.group.visible = on; turner.visible = !on;
   document.body.classList.toggle('table', on);
   canvas.classList.toggle('again');
-  const s = on ? 4 : 1.5;
-  Object.assign(sun.shadow.camera, {left:-s, right:s, top:s, bottom:-s});
-  sun.shadow.camera.updateProjectionMatrix();
+  if (on) lamp(2.8, 1.75);
   $('hint').textContent = on ? 'tap a book to open it' : 'drag to turn the book, tap a page to flip it';
 }
 function openTable() {
@@ -326,7 +338,6 @@ function frameTable(dt) {
     }
     if (fits) far = d; else near = d;
   }
-  sun.intensity = 2;
   renderer.render(scene, camera);
   return moving;
 }
@@ -348,9 +359,10 @@ function frame(dt) {
   viewW = go(viewW, wide / pinch);
   focusX = go(focusX, single() && open > .5 ? (side === 'L' ? -W / 2 : W / 2) * .97 : 0);
   const tan = Math.tan(camera.fov * Math.PI / 360);
-  const tall = (single() && camera.aspect < .75 ? 0 : H * (zoomed ? 1.05 : 1.36)) / pinch;
+  const tall = (single() && camera.aspect < .75 ? 0 : H * (zoomed ? 1.13 : 1.36)) / pinch;
   const d = Math.max(tall / 2 / tan, viewW / 2 / tan / camera.aspect);
-  sun.intensity = lerp(1.95, 1.5, clamp(Math.hypot(yaw, pitch) / .4, 0, 1));  // 正對時補光，紙才不會偏灰
+  lamp(1.7, lerp(1.45, 1.05, clamp(Math.hypot(yaw, pitch) / .4, 0, 1)));  // 正對時補光，紙才不會偏灰
+  desk.position.z = -leaves.length * SHEET / 2 - .004;
   camera.position.set(focusX, 0, d + .1);
   camera.lookAt(focusX, 0, 0);
   renderer.render(scene, camera);
