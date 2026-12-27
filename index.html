@@ -266,7 +266,7 @@ function shape() {
 
 // 桌面：每本書是一疊紙，最上面一張印著書名頁，指到時會掀起來
 const T = .07, LIFT = 12;
-const table = {on:false, group:new THREE.Group(), books:[], over:null, yaw:0, pitch:0, yawTo:0, pitchTo:0};
+const table = {on:false, group:new THREE.Group(), books:[], over:null, aim:{x:0, y:0}};
 scene.add(table.group);
 function strips(across) {
   const c = document.createElement('canvas'), n = 64;
@@ -284,27 +284,31 @@ function buildTable() {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({color:'#14161a', opacity:.24}));
   floor.receiveShadow = true;
   table.group.add(floor);
-  const turnZ = [.07, -.05, .035, -.08], up = [.05, -.07, .06, -.03];
+  const turnZ = [.11, -.06, .05, -.12], up = [.05, -.07, .06, -.03];
   BOOKS.forEach((b, i) => {
     const g = new THREE.Group();
     const block = new THREE.Mesh(new THREE.BoxGeometry(W, H, T), [sideX, plain, sideY, sideY, plain, plain]);
     block.position.z = T / 2;
     const geo = new THREE.PlaneGeometry(W, H, LIFT, 1);
-    const mat = paper({side:THREE.DoubleSide, shadowSide:THREE.DoubleSide, map:blank});
+    const mat = paper({side:THREE.DoubleSide, shadowSide:THREE.DoubleSide, map:blank, emissive:'#ffffff', emissiveMap:blank, emissiveIntensity:0});
     const top = new THREE.Mesh(geo, mat);
-    for (const m of [block, top]) { m.castShadow = m.receiveShadow = true; m.userData.book = b; }
+    for (const m of [block, top]) { m.castShadow = m.receiveShadow = true; }
     top.frustumCulled = false;
     const spine = new THREE.Mesh(foldGeo(), plain), pin = pins(false);
-    spine.castShadow = spine.receiveShadow = true; spine.userData.book = b;
+    spine.castShadow = spine.receiveShadow = true;
     spine.position.set(-W / 2, 0, T / 2); spine.scale.set(T * .4, 1, T / 2);
     pin.position.set(-W / 2 - T * .36, 0, T * .72);
     g.add(block, top, spine, pin);
-    g.rotation.z = turnZ[i % 4]; g.userData.up = up[i % 4];
+    g.rotation.z = turnZ[i % 4]; g.userData.z = turnZ[i % 4]; g.userData.up = up[i % 4];
     table.group.add(g);
-    table.books.push({b, g, geo, lift:-1, solid:[block, top, spine]});
+    // 感應區固定在原位，書拿起來晃動時才不會忽有忽無
+    const zone = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.08, H * 1.04), plain);
+    zone.visible = false; zone.userData.book = b; zone.rotation.z = turnZ[i % 4];
+    table.group.add(zone);
+    table.books.push({b, g, geo, mat, lift:-1, zone, up:0, rx:0, ry:0});
     loader.load(`books/${b.id}/01.webp`, t => {
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      mat.map = t; wake();
+      mat.map = mat.emissiveMap = t; wake();
     });
   });
 }
@@ -338,8 +342,9 @@ function openTable() {
   canvas.setAttribute('aria-label', 'A table with all the books. Choose one from the list to open it');
   for (const n of $('list').children) n.setAttribute('aria-pressed', false);
 }
-function point(b) {
-  if (table.over === b) return;
+function point(b, uv) {
+  table.aim = uv ? {x:uv.x - .5, y:uv.y - .5} : {x:0, y:0};
+  if (table.over === b) return b && wake();
   table.over = b;
   canvas.classList.toggle('over', !!b);
   for (const n of $('list').children) n.classList.toggle('over', n.dataset.id === b?.id);
@@ -354,17 +359,24 @@ function frameTable(dt) {
   const n = table.books.length, cols = camera.aspect > 1.3 ? Math.min(n, 4) : 2, rows = Math.ceil(n / cols);
   table.books.forEach((k, i) => {
     const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols);
-    k.g.position.set((i % cols - (inRow - 1) / 2) * 1.4, ((rows - 1) / 2 - row) * 1.95 + k.g.userData.up, 0);
-    const lift = go(Math.max(k.lift, .05), k.b === table.over ? .5 : .05);
+    const x = (i % cols - (inRow - 1) / 2) * 1.4, y = ((rows - 1) / 2 - row) * 1.95 + k.g.userData.up, held = k.b === table.over;
+    k.zone.position.set(x, y, T);
+    // 只有指到的那本拿起來，立向看的人，角度跟著滑鼠走
+    k.up = go(k.up, held ? 1 : 0);
+    k.rx = go(k.rx, held ? .2 - table.aim.y * .62 : 0);
+    k.ry = go(k.ry, held ? table.aim.x * 1 : 0);
+    k.g.position.set(x * (1 - .1 * k.up), y * (1 - .08 * k.up) + .1 * k.up, .36 * k.up);
+    k.mat.emissiveIntensity = .16 * k.up;  // 拿起來會背光，補一點亮
+    k.g.rotation.set(k.rx, k.ry, k.g.userData.z * (1 - .7 * k.up));
+    const lift = go(Math.max(k.lift, .05), held ? .3 : .05);
     if (lift !== k.lift) curl(k, k.lift = lift);
   });
-  table.yaw = go(table.yaw, table.yawTo); table.pitch = go(table.pitch, table.pitchTo);
   // 相機從桌子前方斜斜往下看，退到所有書都進畫面
-  const tilt = .62 + table.pitch, x = (cols - 1) * .7 + .53, y = (rows - 1) * .975 + .84;
+  const tilt = .62, x = (cols - 1) * .7 + .56, y = (rows - 1) * .975 + .88;
   let near = 1, far = 30;
   for (let i = 0; i < 22; i++) {
     const d = (near + far) / 2;
-    camera.position.set(Math.sin(table.yaw) * Math.cos(tilt) * d, -Math.sin(tilt) * d, Math.cos(table.yaw) * Math.cos(tilt) * d);
+    camera.position.set(0, -Math.sin(tilt) * d, Math.cos(tilt) * d);
     camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
     let fits = true;
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
@@ -452,9 +464,11 @@ let travel = 0, gap = 0;
 function pick(e) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
-  return ray.intersectObjects(table.on ? table.books.flatMap(k => k.solid) : leaves.flatMap(l => [l.front, l.back]))[0];
+  return ray.intersectObjects(table.on ? table.books.map(k => k.zone) : leaves.flatMap(l => [l.front, l.back]))[0];
 }
+const aim = e => { const h = pick(e); point(h?.object.userData.book || null, h?.uv); };
 canvas.addEventListener('pointerdown', e => {
+  if (table.on) aim(e);
   if (!fingers.size) travel = 0;
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   canvas.setPointerCapture(e.pointerId);
@@ -463,13 +477,13 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   const was = fingers.get(e.pointerId);
-  if (!was) { if (table.on && e.pointerType === 'mouse') point(pick(e)?.object.userData.book || null); return; }
+  if (table.on && (was || e.pointerType === 'mouse')) aim(e);
+  if (!was) return;
   const dx = e.clientX - was[0], dy = e.clientY - was[1];
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   travel += Math.hypot(dx, dy);
-  if (table.on) {
-    if (travel > 6) { table.yawTo = clamp(table.yawTo - dx * .003, -.45, .45); table.pitchTo = clamp(table.pitchTo + dy * .003, -.35, .3); }
-  } else if (fingers.size === 2) {
+  if (table.on) return;
+  if (fingers.size === 2) {
     const [a, b] = [...fingers.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]);
     if (gap) pinch = clamp(pinch * g / gap, .7, 3);
     gap = g; travel = 99;
@@ -482,10 +496,11 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerleave', () => table.on && point(null));
 const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) canvas.classList.remove('held'); };
-canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('pointercancel', e => { release(e); if (table.on) point(null); });
 canvas.addEventListener('pointerup', e => {
   const lone = fingers.size === 1 && fingers.has(e.pointerId);
   release(e);
+  if (table.on && e.pointerType !== 'mouse' && travel > 6) point(null);
   if (!lone || travel > 6) return;
   if (!table.on && single()) {  // 手機放大時一次一頁：點右半邊往後，左半邊往前
     const r = canvas.getBoundingClientRect();
@@ -508,6 +523,8 @@ new ResizeObserver(() => {
 }).observe(canvas);
 
 $('list').innerHTML = BOOKS.map(b => `<button data-id="${b.id}">${b.en}<small>${b.year}</small></button>`).join('');
+$('list').onpointerover = e => { if (table.on && e.pointerType === 'mouse') point(BOOKS.find(b => b.id === e.target.closest('button')?.dataset.id) || null); };
+$('list').onpointerleave = () => table.on && point(null);
 $('list').onclick = e => { const b = BOOKS.find(b => b.id === e.target.closest('button')?.dataset.id); if (b) location.hash = b.id; };
 buildTable();
 const route = () => { const b = BOOKS.find(b => b.id === location.hash.slice(1)); b ? openBook(b) : openTable(); };
