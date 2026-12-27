@@ -35,13 +35,13 @@ footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 @media(hover:hover){.white button:not(:disabled):hover{color:#f00}}
 .white nav button{font-size:13px}.white footer button,.white #where{font-size:12px}.white #hint{font-size:11px}
 .white button:focus-visible,.white canvas:focus-visible{outline-color:#f00}
-.white canvas{filter:drop-shadow(0 14px 16px rgb(40 30 20 / .3)) drop-shadow(0 0 1px rgb(40 30 20 / .35))}
+.white canvas{filter:drop-shadow(0 14px 16px rgb(28 30 34 / .3)) drop-shadow(0 0 1px rgb(28 30 34 / .35))}
 canvas{animation:in .35s ease-out}canvas.again{animation-name:in2}
 @keyframes in{from{opacity:0}}@keyframes in2{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){canvas{animation:none}}
 /* 桌面：所有書攤在桌上 */
 .table footer>:not(#hint){display:none}.table canvas{cursor:default}.table canvas.over{cursor:pointer}
-.white.table canvas{filter:drop-shadow(0 0 1px rgb(40 30 20 / .3))}
+.white.table canvas{filter:drop-shadow(0 0 1px rgb(28 30 34 / .3))}
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
 @media(max-width:600px){header{padding:12px 16px 8px}nav button{min-height:32px}footer{padding:0 8px 12px}.turn{padding:0 4px;white-space:nowrap}
 footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next{grid-column:span 2}#zoom,#reset,#all{grid-column:span 2}#hint{grid-column:1/-1}}
@@ -77,7 +77,7 @@ const BOOKS = [
 ];
 const W = .9, H = 1.5;            // 9 × 15 cm
 const SHEET = .0032;              // 紙與紙的間距
-const PAPER = '#fffdfa';
+const PAPER = '#ffffff';
 const SEG = 28;
 
 const $ = id => document.getElementById(id);
@@ -99,8 +99,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(28, 1, .1, 40);
-scene.add(new THREE.HemisphereLight('#ffffff', '#d3d1d0', 1.88));
-const sun = new THREE.DirectionalLight('#fffefa', 1.5);
+scene.add(new THREE.HemisphereLight('#ffffff', '#d3d4d6', 1.92));
+const sun = new THREE.DirectionalLight('#ffffff', 1.5);
 sun.position.set(-1.6, 2.2, 3.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -219,7 +219,7 @@ function strips(across) {
   const c = document.createElement('canvas'), n = 64;
   c.width = across ? n : 1; c.height = across ? 1 : n;
   const g = c.getContext('2d');
-  for (let i = 0; i < n; i++) { g.fillStyle = i % 5 === 0 ? '#c9c6c1' : i % 5 === 3 ? '#e9e7e3' : '#fbfaf7'; across ? g.fillRect(i, 0, 1, 1) : g.fillRect(0, i, 1, 1); }
+  for (let i = 0; i < n; i++) { g.fillStyle = i % 5 === 0 ? '#c8c8c9' : i % 5 === 3 ? '#e8e8e9' : '#fcfcfc'; across ? g.fillRect(i, 0, 1, 1) : g.fillRect(0, i, 1, 1); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
@@ -234,7 +234,7 @@ function buildTable() {
   // 貼著書邊的一圈柔影
   const c = document.createElement('canvas'); c.width = 180; c.height = 270;
   const g = c.getContext('2d');
-  g.shadowColor = 'rgb(40 30 20 / .55)'; g.shadowBlur = 26; g.shadowOffsetX = 1000;
+  g.shadowColor = 'rgb(28 30 34 / .55)'; g.shadowBlur = 26; g.shadowOffsetX = 1000;
   g.fillRect(40 - 1000, 40, 100, 190);
   const soft = new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false});
   const turnZ = [.07, -.05, .035, -.08], up = [.05, -.07, .06, -.03];
