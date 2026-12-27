@@ -12,13 +12,12 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;overflow:hidden}
-header{padding:16px 20px 0;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between}
-h1{font:600 24px/1.2 "Songti TC","Noto Serif TC","PMingLiU",serif;margin:0}
-h1 small{font:400 14px/1.4 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--soft);margin-left:10px;white-space:nowrap}
-nav{display:flex;flex-wrap:wrap;gap:0 18px}
+header{padding:14px 20px 12px}
+nav{display:flex;flex-direction:column;align-items:flex-start}
 button{font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;padding:0 4px;cursor:pointer;touch-action:manipulation}
 button:focus-visible,canvas:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
-nav button{color:var(--soft)}
+nav button{color:var(--soft);min-height:24px;padding:0;text-align:left}
+nav small{font-size:11px;margin-left:12px}
 nav button[aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
 main{position:relative}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline-offset:-4px}
@@ -32,20 +31,18 @@ footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 #hint{flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
 /* ?white：配合個人網站的白底版本 */
 .white{color-scheme:light;--bg:#fff;--ink:rgb(0 0 0 / .75);--soft:rgb(0 0 0 / .6);--paper:none;--dark:var(--ink);font-size:14px;font-family:"Inter","Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
-.white h1{font-family:inherit;font-weight:400}.white h1 small{font-family:inherit}
 .white nav button[aria-pressed=true]{color:#f00;text-decoration:none}
 @media(hover:hover){.white button:not(:disabled):hover{color:#f00}}
-.white button,.white #where{font-size:14px}.white #hint,.white h1 small{font-size:13px}
+.white nav button{font-size:13px}.white footer button,.white #where{font-size:12px}.white #hint{font-size:11px}
 .white button:focus-visible,.white canvas:focus-visible{outline-color:#f00}
 .white canvas{filter:drop-shadow(0 14px 16px rgb(40 30 20 / .3)) drop-shadow(0 0 1px rgb(40 30 20 / .35))}
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
-@media(max-width:600px){h1{font-size:21px}h1 small{margin-left:6px}nav{gap:0 14px;font-size:15px}header{padding:12px 16px 0}.turn{padding:0 12px}footer{gap:4px;padding:0 8px 12px}#where{min-width:5.6em;font-size:15px}footer button{font-size:15px}.turn{padding:0 4px;white-space:nowrap}h1 small{margin-left:0;display:block}
+@media(max-width:600px){header{padding:12px 16px 8px}nav button{min-height:32px}footer{padding:0 8px 12px}.turn{padding:0 4px;white-space:nowrap}
 footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next{grid-column:span 2}#zoom,#reset{grid-column:span 3}#hint{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <header>
-  <h1><span id="name"></span><small id="meta"></small></h1>
   <nav id="list" aria-label="choose a book"></nav>
 </header>
 <main>
@@ -136,8 +133,7 @@ function openBook(b) {
   book = b; target = 0; zoomed = false; side = 'R'; pinch = 1;
   leaves = Array.from({length:b.pages / 2 + 2}, (_, i) => makeLeaf(i));
   if (!touched) { yaw = yawTo = -.35; pitch = pitchTo = .3; }
-  $('name').textContent = b.en;
-  $('meta').textContent = `${b.name}　${b.year}`;
+  canvas.setAttribute('aria-label', `${b.en}, ${b.year}. 3D book you can rotate and flip through`);
   for (const n of $('list').children) n.setAttribute('aria-pressed', n.dataset.id === b.id);
   $('msg').textContent = '';
   dress();
@@ -320,8 +316,8 @@ new ResizeObserver(() => {
   wake();
 }).observe(canvas);
 
-$('list').innerHTML = BOOKS.map(b => `<button data-id="${b.id}">${b.en}</button>`).join('');
-$('list').onclick = e => { const b = BOOKS.find(b => b.id === e.target.dataset.id); if (b) location.hash = b.id; };
+$('list').innerHTML = BOOKS.map(b => `<button data-id="${b.id}">${b.en}<small>${b.year}</small></button>`).join('');
+$('list').onclick = e => { const b = BOOKS.find(b => b.id === e.target.closest('button')?.dataset.id); if (b) location.hash = b.id; };
 const route = () => openBook(BOOKS.find(b => b.id === location.hash.slice(1)) || BOOKS[0]);
 addEventListener('hashchange', () => { route(); wake(); });
 route();
