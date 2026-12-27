@@ -745,6 +745,37 @@ function onEnvelope(x, y) {
 // 照片上取一些點，看有沒有壓到信封、壓到別張照片
 const dots = k => { const c = Math.cos(k.ang), n = Math.sin(k.ang), P = []; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const x = i * k.w / 6, y = j * k.h / 6; P.push([k.x + x * c - y * n, k.y + x * n + y * c]); } return P; };
 const over = (a, b) => { const c = Math.cos(b.ang), n = Math.sin(b.ang), hit = ([x, y]) => Math.abs((x - b.x) * c + (y - b.y) * n) < b.w / 2 && Math.abs((y - b.y) * c - (x - b.x) * n) < b.h / 2; return dots(a).some(hit); };
+// 把信封紙、字、切口一起彎起來
+function bendSoft(sheet) {
+  for (const q of sheet.soft) {
+    const p = q.geo.attributes.position, m = q.geo.attributes.normal, a = q.ang?.() || 0, c = Math.cos(a), n = Math.sin(a), B = sheet.bow;
+    for (let i = 0; i < p.count; i++) {
+      const x = q.flat[i * 3], y = q.flat[i * 3 + 1], X = x * c - y * n, Y = x * n + y * c, [dx, dy, z, gx, gy, gz] = bent(B, X, Y);
+      p.setXYZ(i, x + dx * c + dy * n, y - dx * n + dy * c, z); m.setXYZ(i, gx * c + gy * n, -gx * n + gy * c, gz);
+    }
+    p.needsUpdate = m.needsUpdate = true;
+  }
+}
+// desk 上的信封紙：塞著的照片跟著一起彎。回傳傾斜以後最低的地方有多低
+function bendSheet(o) {
+  if (o.bow.k === 0 && o.still) return lowest(o);
+  o.still = o.bow.k === 0;
+  bendSoft(o);
+  for (const k of o.photos) {
+    const p = k.geo.attributes.position, m = k.geo.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      const x = k.flat[i * 2], y = k.flat[i * 2 + 1], [dx, dy, z, nx, ny, nz] = bent(o.bow, x, y);
+      p.setXYZ(i, x + dx, y + dy, z); m.setXYZ(i, nx, ny, nz);
+    }
+    p.needsUpdate = m.needsUpdate = true;
+  }
+  return lowest(o);
+}
+function lowest(o) {
+  let low = 0; const p = o.geo.attributes.position;
+  for (let i = 0; i < p.count; i++) low = Math.min(low, spotAt.fromBufferAttribute(p, i).applyQuaternion(o.g.quaternion).z);
+  return low;
+}
 function frameSheet(dt) {
   let moving = false;
   const ease = calm ? 1 : 1 - Math.exp(-dt * 6);
@@ -767,14 +798,7 @@ function frameSheet(dt) {
   const curve = (much, x, y, half) => { const f = Math.min(1, Math.hypot(x, y) / half / .5), a = 2 * Math.atan2(y, x), p = 1 - f + f * Math.cos(a), q = f * Math.sin(a), l = much / Math.max(.05, Math.hypot(p, q)); return [p * l, q * l]; };
   if (spring(sheet.bow, free ? curve(.27, sheet.aim.x, sheet.aim.y, 1.2) : [0, 0], dt, free, sheet.aim.x, sheet.aim.y, 1.2)) moving = true;
   pile.rotation.set(sheet.rx, sheet.ry, 0); pile.position.set(sheet.x, sheet.y, 0); pile.updateMatrix();
-  for (const q of sheet.soft) {
-    const p = q.geo.attributes.position, m = q.geo.attributes.normal, a = q.ang?.() || 0, c = Math.cos(a), n = Math.sin(a), B = sheet.bow;
-    for (let i = 0; i < p.count; i++) {
-      const x = q.flat[i * 3], y = q.flat[i * 3 + 1], X = x * c - y * n, Y = x * n + y * c, [dx, dy, z, gx, gy, gz] = bent(B, X, Y);
-      p.setXYZ(i, x + dx * c + dy * n, y - dx * n + dy * c, z); m.setXYZ(i, gx * c + gy * n, -gx * n + gy * c, gz);
-    }
-    p.needsUpdate = m.needsUpdate = true;
-  }
+  bendSoft(sheet);
   // 垂下來最低的地方剛好在桌面上，不會沉進去
   let low = 0;
   for (let i = 0, p = sheet.geo.attributes.position; i < p.count; i++) low = Math.min(low, spotAt.fromBufferAttribute(p, i).applyMatrix4(pile.matrix).z);
@@ -878,12 +902,12 @@ function buildTable() {
   const turnZ = [.11, -.06, .05, -.12], up = [.05, -.07, .06, -.03];
   BOOKS.forEach((b, i) => {
     if (b.sheet) {
-      const {g, mats} = makeSheet();
+      const own = makeSheet(), {g, mats} = own;
       g.userData.z = .05; g.userData.up = 0;
       const zone = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.9), plain);
       zone.visible = false; zone.userData.book = b;
       table.group.add(g, zone);
-      table.books.push({b, g, mats, zone, bw:2.3, bh:1.8, thick:.03, w:2.8, up:0, rx:0, ry:0});
+      table.books.push({b, g, mats, zone, sheet:own, bw:2.3, bh:1.8, thick:.03, w:2.8, up:0, rx:0, ry:0});
       return;
     }
     const g = new THREE.Group(), w = b.w || W, h = b.h || H, t = b.glue ? THICK : T, cut = cuts(LIFT, w, h, b.glue ? ROUND : 0);
@@ -1060,10 +1084,12 @@ function carry(e) {
   }
   point(k.b); wake();
 }
+// 每件東西的重量（0 輕、1 重）：Cindy 那本又厚又實，手冊輕，信封紙最輕。越重拿起來越慢、離桌越低、拖的時候越有慣性
+const heft = b => b.glue ? 1 : b.sheet ? 0 : .3;
 function frameTable(dt) {
   let moving = false;
   const ease = calm ? 1 : 1 - Math.exp(-dt * 8);
-  const go = (a, b) => { const v = lerp(a, b, ease); if (Math.abs(v - b) < .0006) return b; moving = true; return v; };
+  const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0006) return b; moving = true; return v; };
   // 照真實大小擺，一列放滿就換下一列：寬畫面一列約三本書寬，窄畫面兩本
   const most = camera.aspect > 3 ? 8.4 : camera.aspect > 1.3 ? 5.8 : 2.96, rowsW = [0], rowsH = [0];
   for (const k of table.books) {
@@ -1071,11 +1097,15 @@ function frameTable(dt) {
     k.row = rowsW.length - 1; k.x = rowsW.at(-1) + k.w / 2; rowsW[k.row] += k.w; rowsH[k.row] = Math.max(rowsH[k.row], k.h || 2);
   }
   const total = rowsH.reduce((a, b) => a + b);
-  const quick = calm ? 1 : 1 - Math.exp(-dt * 18), inOrder = [...table.books].sort((a, b) => a.top - b.top);
+  const inOrder = [...table.books].sort((a, b) => a.top - b.top);
   for (const k of table.books) {
     if (k.at) {  // 被搬過的書留在放下的地方
-      if (Math.hypot(k.at[0] - k.px, k.at[1] - k.py) > .001) moving = true;
-      k.px = lerp(k.px, k.at[0], quick); k.py = lerp(k.py, k.at[1], quick);
+      const pull = calm ? 400 : lerp(420, 95, heft(k.b)), v = k.v ??= [0, 0];  // 臨界阻尼：有慣性，但停下來不會彈
+      for (const [i, p] of [[0, 'px'], [1, 'py']]) {
+        const x = k[p] - k.at[i], w = Math.sqrt(pull), e = Math.exp(-w * dt), b = v[i] + w * x;
+        k[p] = k.at[i] + (x + b * dt) * e; v[i] = (v[i] - b * w * dt) * e;
+      }
+      if (Math.hypot(k.at[0] - k.px, k.at[1] - k.py) > .001 || Math.hypot(...v) > .004) moving = true; else { [k.px, k.py] = k.at; v[0] = v[1] = 0; }
     } else {
       k.px = k.x - rowsW[k.row] / 2;
       k.py = total / 2 - rowsH.slice(0, k.row).reduce((a, b) => a + b, 0) - rowsH[k.row] / 2 + k.g.userData.up;
@@ -1088,15 +1118,25 @@ function frameTable(dt) {
     k.base = go(k.base ?? k.floor, k.floor);
     k.zone.position.set(k.px, k.py, k.floor + k.thick);
     // 只有指到的那本拿起來，立向看的人，角度跟著滑鼠走；搬動時順著拖的方向微微傾斜。被壓住的只亮一點
-    k.up = go(k.up, free ? 1 : 0); k.glow = go(k.glow || 0, held ? 1 : 0); k.slide = go(k.slide || 0, free && !taken ? 1 : 0);
-    k.rx = go(k.rx, taken ? .1 - clamp((k.at[1] - k.py) * 1.2, -.25, .25) : free ? .2 - table.aim.y * .62 : 0);
-    k.ry = go(k.ry, taken ? clamp((k.at[0] - k.px) * 1.2, -.25, .25) : free ? table.aim.x : 0);
+    const kg = heft(k.b), slow = calm ? 1 : 1 - Math.exp(-dt * lerp(9, free ? 3.6 : 5, kg)), ply = lerp(1, .34, kg);
+    k.up = go(k.up, free ? 1 : 0, slow); k.glow = go(k.glow || 0, held ? 1 : 0); k.slide = go(k.slide || 0, free && !taken ? ply : 0, slow);
+    // 抓著的那一側先起來，另一端因為重量往下沉；信封紙幾乎不傾斜，靠自己彎
+    const gx = taken ? table.drag.x / k.bw : 0, gy = taken ? table.drag.y / k.bh : 0, flat = k.geo ? 1 : .3, vx = k.v?.[0] || 0, vy = k.v?.[1] || 0;
+    k.rx = go(k.rx, taken ? clamp(gy * lerp(.16, .3, kg) + clamp(vy * .05, -.12, .12) * ply, -.24, .24) * flat : free ? (.2 - table.aim.y * .62) * ply * flat : 0, slow);
+    k.ry = go(k.ry, taken ? clamp(-gx * lerp(.16, .3, kg) - clamp(vx * .05, -.12, .12) * ply, -.24, .24) * flat : free ? table.aim.x * ply * flat : 0, slow);
     const clear = Math.abs(Math.sin(k.rx)) * k.bh / 2 + Math.abs(Math.sin(k.ry)) * k.bw / 2;  // 剛好讓最低的那個角離開桌面
-    k.g.position.set(k.px * (1 - .05 * k.slide), k.py * (1 - .05 * k.slide) + .04 * k.slide, k.base + clear + .06 * k.up);
+    k.g.position.set(k.px * (1 - .05 * k.slide), k.py * (1 - .05 * k.slide) + .04 * k.slide, k.base + clear + lerp(.05, .022, kg) * k.up);
     for (const m of k.mats) m.emissiveIntensity = .16 * k.glow;  // 拿起來會背光，補一點亮
     k.g.rotation.set(k.rx, k.ry, k.g.userData.z * (1 - .7 * k.slide));
-    if (!k.geo) { k.g.position.z += .006; return; }
-    const open = go(Math.max(k.lift, .02), free && !taken ? .3 : .02);
+    if (!k.geo) {  // 信封紙一拿起來就彎：從手指的地方拱起來，往下、往靠近人的這邊垂
+      const o = k.sheet, hand = taken ? [table.drag.x, table.drag.y] : [table.aim.x * 1.4, Math.max(.35, table.aim.y * 1.4)];
+      const at = [hand[0] * .55, Math.max(.3, hand[1])], a = 2 * Math.atan2(at[1], at[0]);
+      if (spring(o.bow, free ? [.42 * Math.cos(a), .42 * Math.sin(a)] : [0, 0], dt, free, ...at, 1)) moving = true;
+      const low = bendSheet(o);
+      k.g.position.z = k.base + .006 - low + .02 * k.up;
+      return;
+    }
+    const open = go(Math.max(k.lift, .02), free && !taken ? lerp(.3, .16, kg) : .02, slow);
     if (open !== k.lift) curl(k, k.lift = open);
   });
   // 相機從桌子前方斜斜往下看，退到所有書都進畫面
