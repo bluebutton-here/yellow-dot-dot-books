@@ -292,11 +292,55 @@ const binding = new THREE.Mesh(new THREE.PlaneGeometry(1, .998), new THREE.MeshS
 binding.position.z = .003; backbone.add(binding);
 body.add(backbone);
 
+let held = null, hand = null;  // held：用手翻的那一頁停在哪；hand：手正抓著什麼
 let book, leaves = [], target = 0, zoomed = false, side = 'R';
 let yaw = -.35, pitch = .3, yawTo = yaw, pitchTo = pitch, pinch = 1, touched = false;
 let viewW = W, focusX = 0, awake = true, loadId = 0;
 
 // 描圖紙約 100 磅：霧霧的，蓋在上面時看得到下一頁
+// 描圖紙慢慢掀起來：貼著下一頁時很清楚，離得越遠越霧、越散；背光時光會透過來
+// 先把沒有這張紙的畫面畫好、留下來，再從紙上看過去
+const veil = {leaf:null, map:{value:null}, res:{value:new THREE.Vector2()}, px:{value:500}};
+function sheer(m, on) {
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, {veilOn:on, veilMap:veil.map, veilRes:veil.res, veilPx:veil.px});
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float far; varying float vFar;\nvoid main() { vFar = far;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float veilOn, veilPx; uniform sampler2D veilMap; uniform vec2 veilRes; varying float vFar;\nvoid main() {')
+      .replace('#include <opaque_fragment>', `
+        #if NUM_SPOT_LIGHTS > 0
+        vec3 lampAt = spotLights[0].position + vViewPosition;
+        outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * spotLights[0].color / dot(lampAt, lampAt) * 1.05 * max(0., dot(-normal, normalize(lampAt)));
+        #endif
+        if (veilOn > .5) {
+          float d = max(vFar, 0.), wide = min(d * .16, .11) * veilPx, lod = max(0., log2(wide / 2.6));
+          vec4 seen = vec4(0.);
+          for (int i = 0; i < 24; i ++) {
+            float q = sqrt((float(i) + .5) / 24.) * wide, a = float(i) * 2.39996323;
+            seen += textureLod(veilMap, (gl_FragCoord.xy + vec2(cos(a), sin(a)) * q) / veilRes, lod);
+          }
+          seen /= 24.;
+          vec3 ink = sRGBTransferOETF(vec4(max(outgoingLight, 0.), 1.)).rgb;
+          float body = mix(diffuseColor.a, .84, 1. - exp(-d * 2.6));
+          outgoingLight = sRGBTransferEOTF(vec4(clamp(mix(seen.rgb + 1. - seen.a, ink, body), 0., 1.), 1.)).rgb;
+          diffuseColor.a = 1.;
+        }
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'sheer';
+}
+function peek() {  // 沒有這張描圖紙的畫面
+  const l = veil.leaf, w = canvas.width, h = canvas.height, parts = [l.front, l.back, l.rim].filter(Boolean);
+  if (veil.map.value?.image.width !== w || veil.map.value.image.height !== h) {
+    veil.map.value?.dispose();
+    const t = veil.map.value = new THREE.FramebufferTexture(w, h);
+    t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  }
+  veil.res.value.set(w, h);
+  veil.px.value = h / 2 / Math.tan(camera.fov * Math.PI / 360) / camera.position.z * (stage.clientHeight / canvas.clientHeight);
+  parts.forEach(m => { m.visible = false; });
+  renderer.render(scene, camera); renderer.copyFramebufferToTexture(veil.map.value);
+  parts.forEach(m => { m.visible = true; });
+}
 const VELLUM = {color:'#f7f8f8', transparent:true, opacity:.76, bumpMap:null, roughness:.75};
 const kraft = o => new THREE.MeshStandardMaterial({color:PAPER, roughness:1, map:blank, shadowSide:THREE.DoubleSide, ...o});
 // 封面：水洗牛皮紙是霧的、有皺；上面那層黑色膠膜會反光，鞋印的紋路是凸的
@@ -447,6 +491,8 @@ function makeLeaf(i) {
     [fm, bm] = i ? [kraftMat('ci', {}), flip(kraftMat('cb', {}))] : [coverMat({}), flip(kraftMat('ci', {}))];
   } else { fm = mat(THREE.FrontSide); bm = mat(THREE.BackSide); }
   if (kind === STOCK.trace) (book.verso.includes(i) ? fm : bm).opacity = .88;  // 沒印字的那一面看起來比較不透明
+  const seeOn = {value:0};
+  if (kind === STOCK.trace) { sheer(fm, seeOn); sheer(bm, seeOn); geo.setAttribute('far', new THREE.Float32BufferAttribute(2 * (SEG + 1), 1)); }
   const geoB = thick ? geo.clone() : geo, tones = [], deep = cut.sk.map(s => { const d = s * bw; return .34 * Math.exp(-d / .014) + .13 * Math.exp(-d / .11); });
   for (const row of [0, 1]) for (const d of deep) tones.push(1 - d, 1 - d * 1.05, 1 - d * 1.12);
   const outer = i === 0 ? geo : i === last ? geoB : null;
@@ -459,7 +505,7 @@ function makeLeaf(i) {
   }
   if (!book.glue) for (const m of [fm, bm]) shine(m, .2, 'paper');  // 字是噴墨，微微亮
   for (const m of [front, back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.leaf = i; body.add(m); }
-  const l = {...cut, trim:cut.hs, geo, geoB, rim, t:kind.t, thick:!!thick, bend:kind.bend, front, back, p:0, cover, trace:!!base.transparent, tone:new THREE.Color(cover ? PAPER : base.color), more:[], f:0, fTo:0};
+  const l = {...cut, trim:cut.hs, geo, geoB, rim, t:kind.t, thick:!!thick, bend:kind.bend, front, back, p:0, cover, trace:!!base.transparent, seeOn, tone:new THREE.Color(cover ? PAPER : base.color), more:[], f:0, fTo:0};
   if (book.folds?.includes(i)) for (const [n, w] of [[3, bw * FLAP]]) {
     const geo = new THREE.PlaneGeometry(w, bh, SEG, 1);
     const pair = [mat(THREE.FrontSide), mat(THREE.BackSide)].map(m => {
@@ -481,7 +527,7 @@ function openBook(b) {
     for (const m of [l.front, l.back, ...l.more.flatMap(q => [q.front, q.back])]) { body.remove(m); if (m.material.map !== blank) m.material.map.dispose(); m.material.dispose(); }
     l.geo.dispose(); l.geoB.dispose(); if (l.rim) { body.remove(l.rim); l.rim.geometry.dispose(); l.rim.material.dispose(); } for (const q of l.more) q.geo.dispose();
   }
-  target = 0; zoomed = false; side = 'R'; pinch = 1;
+  target = 0; zoomed = false; side = 'R'; pinch = 1; held = hand = null;
   bw = b.w || W; bh = b.h || H;
   leaves = b.sheet ? [] : Array.from({length:b.pages / 2 + 2}, (_, i) => makeLeaf(i));
   body.visible = !b.sheet;
@@ -639,6 +685,15 @@ function shape() {
   }
   leaves.forEach((l, i) => {
     const {xs, zs, as} = lines[i];
+    if (l.trace && l.p > 0 && l.p < 1) {  // 這張描圖紙的每一處，離底下那一頁多遠
+      const far = l.geo.attributes.far;
+      for (let k = 0; k <= SEG; k++) {
+        const q = lines[xs[k] > 0 ? i + 1 : i - 1]; let d = 0;
+        if (q) { let j = 1; while (j < SEG && Math.abs(q.xs[j]) < Math.abs(xs[k])) j++; d = Math.max(0, zs[k] - q.zs[j] - .004); }
+        far.setX(k, d); far.setX(k + SEG + 1, d);
+      }
+      far.needsUpdate = true;
+    }
     if (l.f) for (let k = 0; k <= SEG; k++) zs[k] += Math.min(1, l.f) * (.012 * smooth(l.sk[k]) + .03 * Math.sin(Math.PI * smooth(l.sk[k])));  // 拉開的拉頁浮在下一頁上面一點點
     for (let k = 0; k <= SEG; k++) {
       const p = Math.max(0, k - 1), n = Math.min(SEG, k + 1);
@@ -1175,7 +1230,7 @@ function curl(k, lift) {
   for (let i = 0; i <= LIFT; i++) for (const row of [0, 1]) uv.setX(row * (LIFT + 1) + i, ease(i / LIFT));
   uv.needsUpdate = true;
 }
-const hint = () => { document.body.classList.toggle('front', table.on || !book.sheet || !zoomed); $('hint').textContent = table.on ? 'tap a book to open it, drag to move it around' : book.sheet ? zoomed ? 'drag to turn it, tap to go back' : 'tap a photo to loosen it, drag to move and turn it, drop it on the slits to tuck it in' : 'drag to turn the book, tap a page to flip it'; };
+const hint = () => { document.body.classList.toggle('front', table.on || !book.sheet || !zoomed); $('hint').textContent = table.on ? 'tap a book to open it, drag to move it around' : book.sheet ? zoomed ? 'drag to turn it, tap to go back' : 'tap a photo to loosen it, drag to move and turn it, drop it on the slits to tuck it in' : book.glue ? 'tap a page to flip it or drag it slowly, drag the empty space to turn the book' : 'drag to turn the book, tap a page to flip it'; };
 function setTable(on) {
   if (on === table.on) return;
   canvas.style.pointerEvents = '';
@@ -1337,9 +1392,18 @@ function frame(dt) {
   const facesUp = Math.cos(yaw) * Math.cos(pitch) > 0;
   leaves.forEach((l, i) => {
     const want = i < target ? 1 : 0;
-    if (l.f !== l.fTo) { l.f = l.fTo > l.f ? Math.min(l.fTo, l.f + step) : Math.max(l.fTo, l.f - step * 1.6); moving = true; }
-    if (l.p !== want && l.f < .4) { l.p = want > l.p ? Math.min(1, l.p + step) : Math.max(0, l.p - step); moving = true; }
+    const pulled = hand?.mode === 'fold' && hand.i === i ? 5 : 1;  // 手拉著時跟著手，不照動畫的速度
+    if (l.f !== l.fTo) { l.f = l.fTo > l.f ? Math.min(l.fTo, l.f + step * pulled) : Math.max(l.fTo, l.f - step * 1.6 * pulled); moving = true; }
+    if (held?.i === i) {
+      if (l.f >= .4) return;
+      const to = clamp(held.p, leaves[i + 1]?.p || 0, i ? leaves[i - 1].p : 1), p = lerp(l.p, to, 1 - Math.exp(-dt * 20));  // 前後的紙還在翻時不搶到它前面
+      l.p = Math.abs(p - to) < .0008 ? to : p;
+      if (l.p !== held.p) moving = true;
+      return;
+    }
+    if (l.p !== want && l.f < .4) { l.ease = Math.min(1, (l.ease ?? 1) + dt * 3); const go = step * smooth(l.ease); l.p = want > l.p ? Math.min(1, l.p + go) : Math.max(0, l.p - go); moving = true; }
   });
+  veil.leaf = null;
   if (book.trace) {
     const N = leaves.length, T = leaves.reduce((a, l) => a + l.p, 0);
     leaves.forEach((l, i) => {
@@ -1348,6 +1412,8 @@ function frame(dt) {
       for (const m of [l.front, l.back]) m.castShadow = l.cover || !l.trace && (busy || top);
       for (const q of l.more) for (const m of [q.front, q.back]) { m.visible = leaves[i - 1].p > 0 && l.p < 1; m.castShadow = l.f > 0; }
       if (!l.trace) return;
+      l.seeOn.value = 0;
+      if (busy && (!veil.leaf || held?.i === i)) veil.leaf = l;
       // 半透明的紙要從遠到近一張張畫，正在翻的最後畫
       const order = busy ? N + 1 + (l.p < .5 ? N - i : i) / N : l.p ? i : N - i;
       for (const m of [l.front, l.back]) m.renderOrder = facesUp ? order : -order;
@@ -1378,6 +1444,7 @@ function frame(dt) {
   desk.position.z = -leaves.reduce((a, l) => a + l.t, 0) / 2 - .004;
   camera.position.set(focusX, 0, d + .1);
   camera.lookAt(focusX, 0, 0);
+  if (veil.leaf) { peek(); veil.leaf.seeOn.value = 1; }
   renderer.render(scene, camera);
   return moving;
 }
@@ -1409,9 +1476,13 @@ function turn(dir) {
     else { const k = sheet.photos.find(k => k.awayTo && !inside(k)); if (k) tuckIn(k); }
     return;
   }
+  if (held) {  // 有一頁停在中間：往那個方向翻完
+    target = held.i + (dir > 0 ? 1 : 0); leaves[held.i].ease = .15; held = null; side = dir > 0 ? 'L' : 'R';
+    dress(); label(); return wake();
+  }
   const N = leaves.length, open = leaves[target];
   if (open?.more.length && (!single() || side === 'R') && (dir > 0 ? open.fTo < 1 : open.fTo > 0)) {  // 拉頁：先把第三折翻開
-    open.fTo += dir; label(); return wake();
+    open.fTo = dir > 0 ? 1 : 0; label(); return wake();
   }
   if (single() && target > 1 && target < N - 1 && (dir > 0) === (side === 'L')) side = dir > 0 ? 'R' : 'L';
   else {
@@ -1528,6 +1599,71 @@ function tether(k) {
     if (at) { k.xTo = at.x; k.yTo = at.y; }
   }
 }
+// 用手慢慢翻：抓著書頁的某一點，找出那一點剛好跟著滑鼠的角度。放手就停在那裡，很靠近左右兩邊才落下
+const spine = new THREE.Vector3(), eye = new THREE.Vector3();
+function reach(e) {  // 抓到哪一頁
+  const hit = pick(e);
+  if (!hit || Math.cos(yaw) * Math.cos(pitch) <= 0) return null;
+  const at = body.worldToLocal(hit.point.clone()), i = leaves.findIndex(l => [l.front, l.back, ...l.more.flatMap(q => [q.front, q.back])].includes(hit.object));
+  return {x0:e.clientX, y0:e.clientY, y:at.y, x:at.x, i, flap:!!leaves[i]?.more.some(q => q.front === hit.object || q.back === hit.object)};
+}
+function seize(e) {  // 開始拖的那一刻，看方向決定是翻頁、拉拉頁，還是轉整本書
+  const dx = e.clientX - hand.x0, dy = e.clientY - hand.y0, N = leaves.length;
+  if (Math.abs(dy) > Math.abs(dx) * 1.2) return 'spin';
+  const l = leaves[target];
+  if (!held && l?.more.length && hand.x > 0 && (l.f > 0 ? hand.flap : dx > 0)) { hand.i = target; hand.s = l.f > 0 ? clamp((hand.x - bw) / l.more[0].w, .3, 1) : clamp((bw - hand.x) / l.more[0].w, .3, 1); }
+  else {
+    const right = held ? hand.x > 0 : hand.x > 0 || target === 0;
+    let i = held && hand.i === held.i ? held.i : null;
+    if (i === null) {
+      if (held) { target = held.i + (right ? 1 : 0); leaves[held.i].ease = .15; held = null; }  // 停在中間的那頁先讓開
+      i = right ? target : target - 1;
+    }
+    if (i < 0 || i >= N) return 'spin';
+    for (const q of leaves) q.fTo = 0;
+    hand.i = i; hand.s = clamp(Math.hypot(hand.x, held ? leaves[i].geo.attributes.position.getZ(SEG) * .5 : 0) / bw, .35, 1);
+    held = {i, p:leaves[i].p}; hand.leaf = true;
+  }
+  hand.mode = hand.leaf ? 'leaf' : 'fold';
+  const at = spotOf(hand.leaf ? held.p : l.f);
+  hand.ox = hand.x0 - at[0]; hand.oy = hand.y0 - at[1];
+  return hand.mode;
+}
+function spotOf(p) {  // 這一頁翻到 p 的時候，抓著的那一點在畫面上的哪裡
+  const l = leaves[hand.i], n = 14, r = canvas.getBoundingClientRect(), T = leaves.reduce((a, l) => a + l.p, 0) - l.p + (hand.leaf ? p : l.p), N = leaves.length;
+  let x = 0, z = 0, w = bw;
+  if (hand.leaf) {
+    const lag = (book.glue ? .17 : .45) * l.bend;
+    for (let k = 0; k < n; k++) { const a = Math.PI * smooth(clamp(p * (1 + lag) - lag * (1 - (k + .5) / n * hand.s), 0, 1)); x += Math.cos(a); z += Math.sin(a); }
+  } else {
+    w = l.more[0].w;
+    for (let k = 0; k < n; k++) { const a = Math.PI * (1 - smooth(clamp(p * 1.45 - .45 * (k + .5) / n * hand.s, 0, 1))); x += Math.cos(a); z += Math.sin(a); }
+  }
+  const from = hand.leaf ? 0 : bw;
+  spine.set(from + x / n * hand.s * w, hand.y, z / n * hand.s * w);
+  body.updateWorldMatrix(true, false); body.localToWorld(spine);
+  const slide = T => -bw / 2 * (1 - smooth(clamp(T, 0, 1))) + bw / 2 * (1 - smooth(clamp(N - T, 0, 1)));
+  spine.add(eye.set(slide(T) - body.position.x, 0, 0).applyQuaternion(turner.quaternion)).project(camera);
+  return [r.left + (spine.x + 1) / 2 * r.width, r.top + (1 - spine.y) / 2 * r.height];
+}
+function leafTo(e) {
+  const l = leaves[hand.i], now = hand.leaf ? held.p : l.fTo;
+  let best = now, least = 1e9;
+  const test = p => { const [x, y] = spotOf(p), d = Math.hypot(x + hand.ox - e.clientX, (y + hand.oy - e.clientY) * .25) + Math.abs(p - now) * 14; if (d < least) { least = d; best = p; } };
+  for (let k = 0; k <= 40; k++) test(k / 40);
+  for (const step of [.0125, .006, .003]) { const c = best; test(clamp(c - step, 0, 1)); test(clamp(c + step, 0, 1)); }
+  if (hand.leaf) held.p = best; else l.fTo = best;
+  wake();
+}
+function letGo() {
+  const was = hand; hand = null;
+  if (was?.mode === 'leaf' && held) {
+    const a = smooth(held.p), i = held.i;
+    target = a > .5 ? i + 1 : i; side = a > .5 ? 'L' : 'R';
+    if (a < .1 || a > .9) { leaves[i].ease = .15; held = null; }
+    dress(); label(); wake();
+  } else if (was?.mode === 'fold') { const l = leaves[was.i]; if (l.fTo < .12) l.fTo = 0; else if (l.fTo > .88) l.fTo = 1; label(); wake(); }
+}
 canvas.addEventListener('wheel', e => {  // 拿著照片時，滾輪也能轉
   if (!grip?.k?.awayTo) return;
   e.preventDefault(); travel = 99;
@@ -1544,7 +1680,7 @@ const aim = e => { const h = pick(e); point(h?.object.userData.book || null, h?.
 canvas.addEventListener('pointerdown', e => {
   if (!fingers.size && (tapped = behind(e))) return;  // 手指點的是文字
   if (table.on) aim(e); else if (book.sheet) feel(e);
-  if (!fingers.size) { travel = 0; grip = grab(e); table.drag = table.on ? lift(e) : null; }
+  if (!fingers.size) { travel = 0; grip = grab(e); hand = !table.on && book.glue ? reach(e) : null; table.drag = table.on ? lift(e) : null; }
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   canvas.setPointerCapture(e.pointerId);
   canvas.classList.add('held');
@@ -1573,7 +1709,8 @@ canvas.addEventListener('pointermove', e => {
     gap = g; travel = 99;
   } else if (travel > 6 && book.sheet) {
     if (zoomed && twirl()) { sheet.turn.yTo += dx * .007; sheet.turn.xTo = clamp(sheet.turn.xTo - dy * .006, -1.45, 1.45); }
-  } else if (travel > 6) {
+  } else if (travel > 6 && hand && (hand.mode ||= seize(e)) !== 'spin') leafTo(e);
+  else if (travel > 6) {
     touched = true;
     yawTo += dx * .007;
     pitchTo = clamp(pitchTo - dy * .006, -1.45, 1.45);
@@ -1581,7 +1718,7 @@ canvas.addEventListener('pointermove', e => {
   wake();
 });
 canvas.addEventListener('pointerleave', () => table.on ? table.drag || point(null) : book?.sheet && feel(null));
-const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) { canvas.classList.remove('held'); if (grip?.k && travel > 6 && grip.k.awayTo) { tether(grip.k); if (grip.k.gone && fits(grip.k)) tuckIn(grip.k); } grip = table.drag = null; wake(); } };
+const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) { canvas.classList.remove('held'); letGo(); if (grip?.k && travel > 6 && grip.k.awayTo) { tether(grip.k); if (grip.k.gone && fits(grip.k)) tuckIn(grip.k); } grip = table.drag = null; wake(); } };
 canvas.addEventListener('pointercancel', e => { tapped = null; release(e); if (table.on) point(null); });
 canvas.addEventListener('pointerup', e => {
   if (tapped) { const b = tapped; tapped = null; if (textAt(e) === b) b.click(); return; }
