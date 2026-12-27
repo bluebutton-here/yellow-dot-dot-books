@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黃點點的書，3D 翻閱</title>
+<meta name="claude:search" content="An interactive 3D book viewer showing four small text booklets by the artist Yellow Dot Dot. Drag to rotate the book, tap a page or use the buttons to turn pages, zoom in to read one page at a time. Cream paper on a studio grey background. Also: flipbook, page-turning book, 翻頁書, 電子書.">
+<style>
+:root{color-scheme:dark;--bg:#6b6871;--ink:#fff;--soft:#e6e3e6;--paper:#f3ede2;--dark:#26242a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;overflow:hidden}
+header{padding:16px 20px 0;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between}
+h1{font:600 24px/1.2 "Songti TC","Noto Serif TC","PMingLiU",serif;margin:0}
+h1 small{font:400 14px/1.4 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--soft);margin-left:10px;white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;gap:0 18px}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;padding:0 4px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,canvas:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+nav button{color:var(--soft)}
+nav button[aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
+main{position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline-offset:-4px}
+canvas.held{cursor:grabbing}
+#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none}
+#msg:empty{display:none}
+footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;align-items:center}
+#where{min-width:7.5em;text-align:center;font-variant-numeric:tabular-nums}
+.turn{background:var(--paper);color:var(--dark);border-radius:3px;padding:0 18px}
+.turn:disabled{opacity:.35;cursor:default}
+#hint{flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
+/* ?white：配合個人網站的白底版本 */
+.white{color-scheme:light;--bg:#fff;--ink:#222;--soft:#555;--paper:#222;--dark:#fff;font-family:"Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.white h1{font-family:inherit;font-weight:400}.white h1 small{font-family:inherit}
+.white nav button[aria-pressed=true]{color:#d9200f;text-decoration:none}
+.white canvas{filter:drop-shadow(0 14px 16px rgb(40 30 20 / .22))}
+.embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
+@media(max-width:600px){h1{font-size:21px}h1 small{margin-left:6px}nav{gap:0 14px;font-size:15px}header{padding:12px 16px 0}.turn{padding:0 12px}footer{gap:4px;padding:0 8px 12px}#where{min-width:5.6em;font-size:15px}footer button{font-size:15px}.turn{padding:0 10px}h1 small{margin-left:0;display:block}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="name"></span><small id="meta"></small></h1>
+  <nav id="list" aria-label="選一本書"></nav>
+</header>
+<main>
+  <canvas id="stage" tabindex="0" role="img" aria-label="可以旋轉和翻頁的立體書"></canvas>
+  <div id="msg">書正在打開…</div>
+</main>
+<footer>
+  <button class="turn" id="prev">上一頁</button>
+  <span id="where" aria-live="polite"></span>
+  <button class="turn" id="next">下一頁</button>
+  <button id="zoom" aria-pressed="false">放大讀</button>
+  <button id="reset">轉正</button>
+  <p id="hint">拖曳可以轉動書，點書頁就會翻頁</p>
+</footer>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+
+// 一本書一行。pages 是檔案張數（含封面封底），第一個印頁碼的頁是第 3 張。
+const BOOKS = [
+  {id:'wp', name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
+  {id:'aw', name:'謝幕', en:'Afterword', year:2023, pages:24},
+  {id:'ap', name:'四月的展', en:'two squares', year:2023, pages:20},
+  {id:'le', name:'關於髒掉的檸檬黃色', en:'About dirty (mistake) lemon yellow', year:2021, pages:20},
+];
+const W = .9, H = 1.5;            // 9 × 15 cm
+const SHEET = .0032;              // 紙與紙的間距
+const PAPER = '#fdf8ee';
+const SEG = 28;
+
+const $ = id => document.getElementById(id);
+const canvas = $('stage');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const params = new URLSearchParams(location.search);
+for (const k of ['embed', 'white']) document.body.classList.toggle(k, params.has(k));
+
+const single = () => zoomed && camera.aspect < 1.1;  // 窄螢幕放大時一次看一頁
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true}); }
+catch (e) { $('msg').textContent = '這個瀏覽器沒辦法顯示 3D，換一個瀏覽器再試試看。'; throw e; }
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 1, .1, 40);
+scene.add(new THREE.HemisphereLight('#ffffff', '#b9b2bd', 1.6));
+const sun = new THREE.DirectionalLight('#fffaf0', 1.55);
+sun.position.set(-1.6, 2.2, 3.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-1.5, right:1.5, top:1.5, bottom:-1.5, near:.5, far:9});
+sun.shadow.bias = -.0012;
+sun.shadow.normalBias = .006;
+sun.shadow.radius = 5;
+scene.add(sun);
+
+const turner = new THREE.Group();  // 使用者轉動的是這一層
+const body = new THREE.Group();    // 闔上時把書移到正中間
+turner.add(body);
+scene.add(turner);
+
+const blank = new THREE.DataTexture(new Uint8Array([255,255,255,255]), 1, 1);
+blank.needsUpdate = true;
+
+let book, leaves = [], target = 0, zoomed = false, side = 'R';
+let yaw = -.35, pitch = .3, yawTo = yaw, pitchTo = pitch, pinch = 1, touched = false;
+let viewW = W, focusX = 0, awake = true, loadId = 0;
+
+function makeLeaf(i) {
+  const geo = new THREE.PlaneGeometry(W, H, SEG, 1);
+  const mat = s => new THREE.MeshStandardMaterial({color:PAPER, roughness:.95, side:s, map:blank, shadowSide:THREE.DoubleSide});
+  const front = new THREE.Mesh(geo, mat(THREE.FrontSide));
+  const back = new THREE.Mesh(geo, mat(THREE.BackSide));
+  for (const m of [front, back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.leaf = i; body.add(m); }
+  return {geo, front, back, p:0};
+}
+
+function openBook(b) {
+  loadId++;
+  for (const l of leaves) {
+    for (const m of [l.front, l.back]) { body.remove(m); if (m.material.map !== blank) m.material.map.dispose(); m.material.dispose(); }
+    l.geo.dispose();
+  }
+  book = b; target = 0; zoomed = false; side = 'R'; pinch = 1;
+  leaves = Array.from({length:b.pages / 2}, (_, i) => makeLeaf(i));
+  if (!touched) { yaw = yawTo = -.35; pitch = pitchTo = .3; }
+  $('name').textContent = b.name;
+  $('meta').textContent = `${b.en}，${b.year}`;
+  for (const n of $('list').children) n.setAttribute('aria-pressed', n.dataset.id === b.id);
+  $('msg').textContent = '書正在打開…';
+  dress(true);
+  label();
+}
+
+// 只留目前翻到的前後幾張圖，手機記憶體才不會爆
+const loader = new THREE.TextureLoader();
+function setFace(mesh, n, isBack, first) {
+  if (mesh.userData.page === n) return;
+  mesh.userData.page = n;
+  const mine = loadId;
+  loader.load(`books/${book.id}/${String(n).padStart(2, '0')}.webp`, t => {
+    if (mine !== loadId || mesh.userData.page !== n) return t.dispose();
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    if (isBack) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; }
+    mesh.material.map = t;
+    if (first) $('msg').textContent = '';
+    wake();
+  }, undefined, () => {
+    if (mine !== loadId) return;
+    mesh.userData.page = 0;
+    if (first) $('msg').textContent = '圖片沒有載入，請重新整理一次。';
+  });
+}
+function dress(fresh) {
+  leaves.forEach((l, i) => {
+    const near = i >= target - 3 && i <= target + 2 || i === 0 || i === leaves.length - 1;
+    if (near) { setFace(l.front, i * 2 + 1, false, fresh && i === 0); setFace(l.back, i * 2 + 2, true); }
+    else for (const m of [l.front, l.back]) if (m.userData.page) {
+      if (m.material.map !== blank) m.material.map.dispose();
+      m.material.map = blank; m.userData.page = 0;
+    }
+  });
+}
+
+// 每張紙的剖面是一條曲線：從書背出發，沿著紙累加角度
+function shape() {
+  const N = leaves.length;
+  const T = leaves.reduce((a, l) => a + l.p, 0);
+  const open = smooth(clamp(Math.min(T, N - T), 0, 1));
+  leaves.forEach((l, i) => {
+    const pos = l.geo.attributes.position, nor = l.geo.attributes.normal;
+    const zR = (N - 1 - i) * SHEET, zL = i * SHEET;
+    const z0 = lerp(zR, zL, l.p) - N * SHEET / 2;
+    let x = 0, z = 0;
+    for (let k = 0; k <= SEG; k++) {
+      const s = k / SEG;
+      const rest = open * (.85 * Math.exp(-s / .13) - .1 * s);
+      const lead = smooth(clamp(l.p * 1.45 - .45 * (1 - s), 0, 1));  // 紙的外緣先走，書背後到
+      const a = lerp(rest, Math.PI - rest, lead);
+      if (k) { x += Math.cos(a) * W / SEG; z += Math.sin(a) * W / SEG; }
+      for (const row of [0, 1]) {
+        const v = row * (SEG + 1) + k;
+        pos.setXYZ(v, x, row ? -H / 2 : H / 2, z + z0);
+        nor.setXYZ(v, -Math.sin(a), 0, Math.cos(a));
+      }
+    }
+    pos.needsUpdate = nor.needsUpdate = true;
+    l.geo.boundingSphere = null; l.geo.boundingBox = null;
+  });
+  const first = smooth(clamp(T, 0, 1)), last = smooth(clamp(N - T, 0, 1));
+  body.position.x = -W / 2 * (1 - first) + W / 2 * (1 - last);
+  return open;
+}
+
+function frame(dt) {
+  let moving = false;
+  const step = calm ? 1 : dt / .85;
+  leaves.forEach((l, i) => {
+    const want = i < target ? 1 : 0;
+    if (l.p !== want) { l.p = want > l.p ? Math.min(1, l.p + step) : Math.max(0, l.p - step); moving = true; }
+  });
+  const open = shape();
+  const ease = calm ? 1 : 1 - Math.exp(-dt * 7);
+  const go = (a, b) => { const v = lerp(a, b, ease); if (Math.abs(v - b) < .0004) return b; moving = true; return v; };
+  yaw = go(yaw, yawTo); pitch = go(pitch, pitchTo);
+  turner.rotation.set(-pitch, yaw, 0, 'XYZ');
+  const wide = single() ? W * 1.12 : lerp(W * 1.5, W * 2.3, open);
+  viewW = go(viewW, wide / pinch);
+  focusX = go(focusX, single() && open > .5 ? (side === 'L' ? -W / 2 : W / 2) * .97 : 0);
+  const tan = Math.tan(camera.fov * Math.PI / 360);
+  const tall = (single() && camera.aspect < .75 ? 0 : H * (zoomed ? 1.05 : 1.36)) / pinch;
+  const d = Math.max(tall / 2 / tan, viewW / 2 / tan / camera.aspect);
+  camera.position.set(focusX, 0, d + .1);
+  camera.lookAt(focusX, 0, 0);
+  renderer.render(scene, camera);
+  return moving;
+}
+let last = 0;
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || .016);
+  last = now;
+  awake = frame(dt);
+  if (awake) requestAnimationFrame(tick);
+}
+function wake() { if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(tick); } }
+
+function label() {
+  const N = leaves.length, end = target === N;
+  const l = target * 2 - 2, r = target * 2 - 1;
+  $('where').textContent = target === 0 ? '封面' : end ? '封底' : single() ? (side === 'R' ? `第 ${r} 頁` : l < 1 ? '封面裡' : `第 ${l} 頁`) : l < 1 ? `第 ${r} 頁` : `第 ${l}–${r} 頁`;
+  $('prev').disabled = target === 0;
+  $('next').disabled = end;
+  $('zoom').setAttribute('aria-pressed', zoomed);
+  $('zoom').textContent = zoomed ? '看整本' : '放大讀';
+}
+function turn(dir) {
+  const N = leaves.length;
+  if (single() && target > 0 && target < N && (dir > 0) === (side === 'L')) side = dir > 0 ? 'R' : 'L';
+  else {
+    const t = clamp(target + dir, 0, N);
+    if (t === target) return;
+    target = t; side = dir > 0 ? 'L' : 'R';
+    dress();
+  }
+  label(); wake();
+}
+function face() { yawTo = Math.round(yawTo / (2 * Math.PI)) * 2 * Math.PI; pitchTo = 0; pinch = 1; wake(); }
+function setZoom(on) { zoomed = on; if (on) { side = target ? 'L' : 'R'; face(); } pinch = 1; label(); wake(); }
+
+$('prev').onclick = () => turn(-1);
+$('next').onclick = () => turn(1);
+$('zoom').onclick = () => setZoom(!zoomed);
+$('reset').onclick = face;
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') turn(1);
+  else if (e.key === 'ArrowLeft') turn(-1);
+  else if (e.key === 'Escape' && zoomed) setZoom(false);
+});
+
+const ray = new THREE.Raycaster(), fingers = new Map();
+let travel = 0, gap = 0;
+canvas.addEventListener('pointerdown', e => {
+  if (!fingers.size) travel = 0;
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add('held');
+  gap = 0;
+});
+canvas.addEventListener('pointermove', e => {
+  const was = fingers.get(e.pointerId);
+  if (!was) return;
+  const dx = e.clientX - was[0], dy = e.clientY - was[1];
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  travel += Math.hypot(dx, dy);
+  if (fingers.size === 2) {
+    const [a, b] = [...fingers.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (gap) pinch = clamp(pinch * g / gap, .7, 3);
+    gap = g; travel = 99;
+  } else if (travel > 6) {
+    touched = true;
+    yawTo += dx * .007;
+    pitchTo = clamp(pitchTo - dy * .006, -1.45, 1.45);
+  }
+  wake();
+});
+const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) canvas.classList.remove('held'); };
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('pointerup', e => {
+  const single = fingers.size === 1 && fingers.has(e.pointerId);
+  release(e);
+  if (!single || travel > 6) return;
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+  const hit = ray.intersectObjects(body.children)[0];
+  if (hit) turn(hit.object.userData.leaf < target ? -1 : 1);
+});
+
+new ResizeObserver(() => {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  label();
+  wake();
+}).observe(canvas);
+
+$('list').innerHTML = BOOKS.map(b => `<button data-id="${b.id}">${b.name}</button>`).join('');
+$('list').onclick = e => { const b = BOOKS.find(b => b.id === e.target.dataset.id); if (b) location.hash = b.id; };
+const route = () => openBook(BOOKS.find(b => b.id === location.hash.slice(1)) || BOOKS[0]);
+addEventListener('hashchange', () => { route(); wake(); });
+route();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
