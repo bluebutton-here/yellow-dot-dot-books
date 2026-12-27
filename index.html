@@ -81,7 +81,7 @@ const BOOKS = [
 const W = .9, H = 1.5;            // 9 × 15 cm
 const SHEET = .0032;              // 紙與紙的間距
 const PAPER = '#ffffff';
-const SEG = 40;
+const SEG = 52;
 let bw = W, bh = H;               // 現在翻開的這本的寬、高
 const FLAP = .909;                // 拉頁最外面那一折比較窄
 
@@ -419,47 +419,56 @@ function dress() {
 // 膠裝攤開的樣子，照釦子的手繪：書背是最深處的一塊平面，兩邊的紙和封面從書背陡陡彎起來，
 // 鼓成飽滿的弧，到書口再微微往後收。靠書背 0.5 公分黏死，接下來 1 公分紙硬，彎得最急
 const GLUED = .05, GIVE = .1;
-const STEEP = 1.3, BELLY = .46, CREST = .6, BACK = .3;  // 黏死那段立多陡、彎過來之後的斜度、弧的最高點在哪、書口往回收多少（角度）
+const STEEP = Math.PI / 2, BELLY = .46, CREST = .6, BACK = .3;  // 黏死那段立多陡、彎過來之後的斜度、弧的最高點在哪、書口往回收多少（角度）
 function gutter(s) {
   const q = (s * bw - GLUED) / GIVE, from = (GLUED + GIVE) / bw;
   if (q <= 0) return STEEP;
   if (q < 1) return lerp(BELLY, STEEP, Math.pow(1 - q, 1.7));
   return s < CREST ? BELLY * (CREST - s) / (CREST - from) : -BACK * (s - CREST) / (1 - CREST);
 }
+// 書背固定、每張紙一樣寬：一疊紙一起彎，越靠裡面（離封面 h 越遠）的紙繞的弧越大，走同樣長的紙就到不了那麼遠，
+// 所以書口會一張張錯開，斜成梯形；闔起來沒有彎，書口就切齊。回傳這張紙上每個位置的角度
+const FINE = 240;
+function wrapped(h, open, ats) {
+  const out = []; let j = 0, s0 = 0, l0 = 0, s1 = 1 / FINE, l1 = s1 * bw + h * open * (STEEP - gutter(s1));
+  for (const s of ats) {
+    while (l1 < s * bw && j < FINE - 1) { j++; s0 = s1; l0 = l1; s1 = (j + 1) / FINE; l1 = s1 * bw + h * open * (STEEP - gutter(s1)); }
+    out.push(open * gutter(lerp(s0, s1, clamp((s * bw - l0) / (l1 - l0), 0, 1))));
+  }
+  return out;
+}
 // 每張紙的剖面是一條曲線：從書背出發，沿著紙累加角度
 function shape() {
   const N = leaves.length, glue = book.glue;
   const T = leaves.reduce((a, l) => a + l.p, 0);
   const open = smooth(clamp(Math.min(T, N - T), 0, 1));
-  // 每張紙在書背上的位置；疊在挺的紙下面，也會被壓平一點
-  let S = 0, cap = 1;
-  const at = leaves.map(l => (S += l.t) - l.t / 2), R = leaves.map(l => cap = Math.min(cap, lerp(l.bend, 1, l.p)));
-  cap = 1;
-  const L = leaves.map(l => l).reverse().map(l => cap = Math.min(cap, lerp(1, l.bend, l.p))).reverse();
+  // 每張紙在書背上的位置
+  let S = 0;
+  const at = leaves.map(l => { const t = l.t + (glue && l.thick ? .0014 : 0); return (S += t) - t / 2; });  // 厚紙的兩面多留一點點空隙
   const cutAt = Math.min(N - 1, Math.floor(T)), split = T >= N ? S : at[cutAt] + (T - cutAt - .5) * leaves[cutAt].t;
   const lines = leaves.map((l, i) => {
-    const z0 = lerp(S - at[i], at[i], smooth(clamp((l.p - .15) / .7, 0, 1))) - S / 2, soft = glue ? lerp(R[i], L[i], l.p) : 1;
+    const z0 = lerp(S - at[i], at[i], smooth(clamp((l.p - .15) / .7, 0, 1))) - S / 2;
     // 攤開時，越底下的紙露出越多一點，書口才會像真的書那樣一層一層
     const under = lerp(Math.max(0, i - T), Math.max(0, T - 1 - i), l.p);
-    const fan = 1 + open * (glue ? .0012 * Math.min(6, under) : .009 * Math.min(4, under)) + (glue ? 0 : (1 - open) * .0035 * Math.min(i, N - 1 - i));
+    const fan = 1 + open * (glue ? (l.cover ? .003 : .0016 * ((i * 13 % 7) / 6 - .5)) : .009 * Math.min(4, under)) + (glue ? 0 : (1 - open) * .0035 * Math.min(i, N - 1 - i));
     const tint = l.cover ? 1 : 1 - open * Math.min(1, under) * (i % 2 ? .2 : .08);
     for (const m of [l.front, l.back]) m.material.color.copy(l.tone).multiplyScalar(tint);
-    // 膠裝：每張紙黏在書背上不同的位置。翻到中間時書背平躺，翻到頭尾時書背立起來
-    const lean = (split / S - .5) * Math.PI * lerp(1, .1, open), dip = at[i] - split;
-    const root = glue ? dip * Math.cos(lean) : 0;  // 攤開時書背是平的一塊
-    const far = Math.abs(2 * split / S - 1), foot = glue ? S * (far * (1 - open) - lerp(.5, .4, open)) - Math.abs(dip * Math.sin(lean)) : 0;
-    const rest = l.sk.map(s => open * (glue ? gutter(s) : .95 * Math.exp(-s / .2) - .2 * s));
+    // 膠裝：每張紙都黏在書背上，一張挨著一張。攤開時書背是平的一塊，闔起來時立著
+    const turnBack = open * Math.PI / 2, root = glue ? (at[i] - split) * Math.sin(turnBack) : 0;
+    const foot = -S * lerp(.5, .4, open) + (T < N / 2 ? S - at[i] : at[i]) * Math.cos(turnBack);
+    const mids = l.sk.map((s, k) => k ? (s + l.sk[k - 1]) / 2 : 0);
+    const restR = glue ? wrapped(S - at[i], open, mids) : l.sk.map(s => open * (.95 * Math.exp(-s / .2) - .2 * s)), restL = glue ? wrapped(at[i], open, mids) : restR;
     const xs = [], zs = [], as = [];
     let x = 0, z = 0;
     const lag = glue ? .17 * l.bend : .45;  // 挺的紙整張一起翻，不太彎
     for (let k = 0; k <= SEG; k++) {
       const s = l.sk[k];
       const lead = smooth(clamp(l.p * (1 + lag) - lag * (1 - s), 0, 1));  // 紙的外緣先走，書背後到
-      const a = lerp(rest[k], Math.PI - rest[k], lead);
+      const a = lerp(restR[k], Math.PI - restL[k], lead);
       if (k) { const d = (s - l.sk[k - 1]) * bw; x += Math.cos(a) * d; z += Math.sin(a) * d; }
       // 闔上時：書背是圓的，封面微微拱起，書口張開一點
       const hump = glue ? 0 : (1 - open) * (z0 * (Math.sqrt(1 - Math.pow(1 - clamp(s / .06, 0, 1), 2)) - 1) + Math.max(0, z0) / (S / 2) * (.03 * Math.sin(Math.PI * Math.pow(s, .6)) + .015 * s * s));
-      xs.push(x * fan + root); zs.push(z + hump + (glue ? foot + (z0 - foot) * smooth(clamp((s * bw - GLUED * .5) / (GIVE * 2.5), 0, 1)) : z0)); as.push(a);
+      xs.push(x * fan + root); zs.push(z + hump + (glue ? foot : z0)); as.push(a);
     }
     return {xs, zs, as};
   });
@@ -469,7 +478,7 @@ function shape() {
     const top = new Float32Array(BIN + 1).fill(-9);
     let under = 0, thick = false;
     for (let n = 0; n < N; n++) {
-      const i = way > 0 ? N - 1 - n : n, {xs, zs} = lines[i], gap = (under + leaves[i].t) / 2 + (leaves[i].thick || thick ? .0005 : 0);
+      const i = way > 0 ? N - 1 - n : n, l = leaves[i], {xs, zs} = lines[i], gap = (under + leaves[i].t) / 2 + (leaves[i].thick || thick ? .0005 : 0);
       under = leaves[i].t; thick = leaves[i].thick;
       let from = -1, to = -1;  // 落在這一邊、還沒往回捲的那一段
       for (let k = 0; k <= SEG; k++) {
@@ -479,7 +488,7 @@ function shape() {
       if (from < 0) continue;
       for (let k = from; k <= to; k++) {
         const b = Math.min(BIN - .001, xs[k] * way / wide * BIN), q = Math.floor(b), need = Math.max(top[q], top[q + 1]) > -9 ? lerp(top[q] < -8 ? top[q + 1] : top[q], top[q + 1] < -8 ? top[q] : top[q + 1], b - q) + gap : -9;
-        if (zs[k] < need && need - zs[k] < .08) zs[k] = need;
+        if (zs[k] < need && need - zs[k] < .08 && !(glue && (l.p < .001 || l.p > .999 || k < 12))) zs[k] = need;
       }
       for (let k = from; k <= to; k++) {
         const j = Math.max(from, k - 1), x0 = xs[j] * way / wide * BIN, x1 = xs[k] * way / wide * BIN;
@@ -620,7 +629,7 @@ function makeSheet() {
   });
   pile.traverse(m => { m.frustumCulled = false; });
   for (const q of soft) q.flat = q.geo.attributes.position.array.slice();
-  return {g, pile, front, photos, geo, soft, bow:bow(), over:null, aim:{x:0, y:0}, up:0, rx:0, ry:0, mats:[front, ...photos.map(k => k.mat)]};
+  return {g, pile, front, photos, geo, soft, bow:bow(), over:null, aim:{x:0, y:0}, x:0, y:0, xTo:0, yTo:0, focus:'paper', up:0, rx:0, ry:0, mats:[front, ...photos.map(k => k.mat)]};
 }
 const COLS = 14, ROWS = 12;
 function trim(k, c) {
@@ -670,9 +679,9 @@ function finer(geo, most) {
 }
 // 紙的彎：一張紙一次只朝一個方向彎，像很大的圓筒的一小片。
 // v 記彎多少、朝哪邊（角度兩倍，左右對稱才不會跳），用彈簧追目標，所以拿起來會軟軟地晃一下
-const bow = () => ({v:[0, 0], s:[0, 0], k:0, c:1, n:0, o:0});
+const bow = () => ({v:[0, 0], s:[0, 0], k:0, c:1, n:0, o:0, g:0, far:1});
 function spring(b, to, dt, loose, x = 0, y = 0, half = 1) {
-  const stiff = 11, damp = 2 * stiff * (calm ? 1 : loose ? .36 : .9);
+  const stiff = loose ? 11 : 7, damp = 2 * stiff * (calm ? 1 : loose ? .36 : .9);
   let busy = false;
   for (let i = 0; i < 2; i++) {
     b.s[i] += ((to[i] - b.v[i]) * stiff * stiff - b.s[i] * damp) * dt; b.v[i] += b.s[i] * dt;
@@ -681,17 +690,25 @@ function spring(b, to, dt, loose, x = 0, y = 0, half = 1) {
   b.k = Math.hypot(...b.v);
   const a = Math.atan2(b.v[1], b.v[0]) / 2;
   b.c = Math.cos(a); b.n = Math.sin(a);
-  // 弧頂在捏著的地方附近，離手越遠的那一邊垂得越多
-  const o = loose ? clamp((x * b.c + y * b.n) * .7, -half * .35, half * .35) : 0;
+  // 弧從捏著的地方開始，離手越遠垂得越多
+  const o = loose ? clamp(x * b.c + y * b.n, -half * .8, half * .8) : b.o;
   b.o = Math.abs(o - b.o) < .002 ? o : (busy = true, lerp(b.o, o, 1 - Math.exp(-dt * 7)));
+  b.g = b.k * 1.25; b.far = half * 1.2;
   return busy;
 }
-// 紙上一點彎了以後的位置：沿著圓弧走，紙的長度不變。[往彎的方向移多少, 垂多低, 轉了多少角度]
+// 手捏的地方有一道淺槽，兩側微微翹起，紙才撐得住；越往遠端槽越平，只剩微微下垂。
+// 沿著圓弧走，紙的長度不變。回傳 [x、y 移多少, 高低, 法線 x、y、z]
 function bent(b, x, y) {
-  const u = x * b.c + y * b.n - b.o, t = b.k * u;
-  return b.k < 1e-4 ? [0, 0, 0] : [Math.sin(t) / b.k - u, (Math.cos(t) - 1) / b.k, t];
+  if (b.k < 1e-4) return [0, 0, 0, 0, 0, 1];
+  const u = x * b.c + y * b.n - b.o, w = y * b.c - x * b.n, t = b.k * u, d = Math.sin(t) / b.k - u, fade = Math.exp(-u * u / b.far / b.far);
+  const up = b.g * w * w / 2 * fade, side = b.g * w * fade, along = Math.sin(t) + up * 2 * u / b.far / b.far;
+  return [d * b.c, d * b.n, (Math.cos(t) - 1) / b.k + up, along * b.c + side * b.n, along * b.n - side * b.c, Math.cos(t)];
 }
-const drop = (b, x, y) => { const t = b.k * (x * b.c + y * b.n - b.o); return b.k < 1e-4 ? 0 : (Math.sqrt(Math.max(0, 1 - t * t)) - 1) / b.k; };  // 彎好的紙在某個位置有多低
+function drop(b, x, y) {  // 彎好的紙在某個位置有多高
+  if (b.k < 1e-4) return 0;
+  const u = x * b.c + y * b.n - b.o, w = y * b.c - x * b.n;
+  return (Math.sqrt(Math.max(0, 1 - b.k * b.k * u * u)) - 1) / b.k + b.g * w * w / 2 * Math.exp(-u * u / b.far / b.far);
+}
 let sheet = null, grip = null, nearer = 0;
 const inside = k => sheet.photos.some(o => o.n > k.n && !o.awayTo);  // 外面還有照片壓著
 let turns = 5;
@@ -702,17 +719,21 @@ function put(k, x, y) {
 // 把四個角抽出來：浮在紙上等人拉走，或放到旁邊的空位
 function takeOut(k, aside) {
   k.awayTo = 1; k.top = turns++;
-  if (aside) put(k, ...(camera.aspect < 1.25 ? k.small : k.out)); else put(k, k.x + .05, k.y + .06);
+  if (aside) {  // 信封紙被移過的話，換一個沒被蓋住的空位
+    const spots = PHOTOS.map(p => camera.aspect < 1.25 ? p.small : p.out), mine = spots[k.n], gap = ([x, y]) => Math.hypot((x - sheet.xTo) / 1.4, y - sheet.yTo) + Math.min(0, ...sheet.photos.filter(o => o !== k && o.awayTo).map(o => Math.hypot(o.xTo - x, o.yTo - y) - .7)) * 5;
+    put(k, ...(gap(mine) > .8 ? mine : spots.reduce((a, b) => gap(b) > gap(a) ? b : a)));
+  } else put(k, k.x + .05, k.y + .06);
   label(); wake();
 }
 // 塞進去：切口只有一個方向，照片要是正的或上下顛倒；外面大張的先塞了，裡面小張的切口就被擋住
 function tuckIn(k) {
-  k.awayTo = 0; k.xTo = k.yTo = 0; k.angTo = Math.round(k.angTo / Math.PI) * Math.PI;
+  k.awayTo = 0; k.xTo = sheet.xTo; k.yTo = sheet.yTo; k.angTo = Math.round(k.angTo / Math.PI) * Math.PI;
   label(); wake();
 }
-const fits = k => Math.hypot(k.xTo, k.yTo) < .24 && Math.abs(Math.sin(k.angTo)) < .4 && !inside(k);
-const lean = new THREE.Euler(), spin = new THREE.Quaternion(), axisZ = new THREE.Vector3(0, 0, 1), spotAt = new THREE.Vector3(), backTo = new THREE.Matrix4();
+const fits = k => Math.hypot(k.xTo - sheet.x, k.yTo - sheet.y) < .24 && Math.abs(Math.sin(k.angTo)) < .4 && !inside(k);
+const lean = new THREE.Euler(), spin = new THREE.Quaternion(), axisZ = new THREE.Vector3(0, 0, 1), spotAt = new THREE.Vector3(), backTo = new THREE.Matrix4(), deskAt = new THREE.Vector3();
 function onEnvelope(x, y) {
+  x -= sheet.x; y -= sheet.y;
   let inside = false;
   const px = x * DPU + MID[0], py = MID[1] - y * DPU;
   OUTLINE.forEach(([x1, y1], i) => {
@@ -739,35 +760,38 @@ function frameSheet(dt) {
   // 信封和拿出來的照片各自平放在桌上。有照片壓在信封上時，信封就不抬起來
   const away = sheet.photos.filter(k => k.away > .02).sort((a, b) => a.top - b.top);
   for (const k of away) k.lies = dots(k).some(([x, y]) => onEnvelope(x, y)) ? .021 : 0;
-  const free = sheet.over === 'paper' && !zoomed && !away.some(k => k.lies);
+  const moved = grip?.paper && travel > 6, free = !zoomed && (moved || sheet.over === 'paper' && !away.some(k => k.lies)), quick = moved ? (calm ? 1 : 1 - Math.exp(-dt * 22)) : ease;
+  sheet.x = go(sheet.x, sheet.xTo, quick); sheet.y = go(sheet.y, sheet.yTo, quick);
   tilt(sheet, free, .06);
-  // 彎的目標：順著長邊垂下去，也往拿著的那一邊偏一點
-  const curve = (much, x, y) => { const far = .4 * Math.min(1, Math.hypot(x, y) / .4), a = 2 * Math.atan2(y, x); const p = .9 + far * Math.cos(a), q = far * Math.sin(a), l = much / Math.hypot(p, q); return [p * l, q * l]; };
-  if (spring(sheet.bow, free ? curve(.5, sheet.aim.x / 2, sheet.aim.y / 2) : [0, 0], dt, free, sheet.aim.x, sheet.aim.y, 1.2)) moving = true;
-  pile.rotation.set(sheet.rx, sheet.ry, 0); pile.position.set(0, 0, 0); pile.updateMatrix();
+  // 彎的方向：從捏著的地方往另一頭。捏在正中間時順著長邊
+  const curve = (much, x, y, half) => { const f = Math.min(1, Math.hypot(x, y) / half / .5), a = 2 * Math.atan2(y, x), p = 1 - f + f * Math.cos(a), q = f * Math.sin(a), l = much / Math.max(.05, Math.hypot(p, q)); return [p * l, q * l]; };
+  if (spring(sheet.bow, free ? curve(.27, sheet.aim.x, sheet.aim.y, 1.2) : [0, 0], dt, free, sheet.aim.x, sheet.aim.y, 1.2)) moving = true;
+  pile.rotation.set(sheet.rx, sheet.ry, 0); pile.position.set(sheet.x, sheet.y, 0); pile.updateMatrix();
   for (const q of sheet.soft) {
     const p = q.geo.attributes.position, m = q.geo.attributes.normal, a = q.ang?.() || 0, c = Math.cos(a), n = Math.sin(a), B = sheet.bow;
     for (let i = 0; i < p.count; i++) {
-      const x = q.flat[i * 3], y = q.flat[i * 3 + 1], X = x * c - y * n, Y = x * n + y * c, [d, z, t] = bent(B, X, Y), dx = d * B.c, dy = d * B.n, gx = Math.sin(t) * B.c, gy = Math.sin(t) * B.n;
-      p.setXYZ(i, x + dx * c + dy * n, y - dx * n + dy * c, z); m.setXYZ(i, gx * c + gy * n, -gx * n + gy * c, Math.cos(t));
+      const x = q.flat[i * 3], y = q.flat[i * 3 + 1], X = x * c - y * n, Y = x * n + y * c, [dx, dy, z, gx, gy, gz] = bent(B, X, Y);
+      p.setXYZ(i, x + dx * c + dy * n, y - dx * n + dy * c, z); m.setXYZ(i, gx * c + gy * n, -gx * n + gy * c, gz);
     }
     p.needsUpdate = m.needsUpdate = true;
   }
   // 垂下來最低的地方剛好在桌面上，不會沉進去
   let low = 0;
   for (let i = 0, p = sheet.geo.attributes.position; i < p.count; i++) low = Math.min(low, spotAt.fromBufferAttribute(p, i).applyMatrix4(pile.matrix).z);
-  pile.position.z = sheet.up * .02 - low;
+  pile.position.z = sheet.up * (moved ? .05 : .02) - low;
   pile.updateMatrix(); backTo.copy(pile.matrix).invert();
   const piled = Math.max(-.0005, ...sheet.photos.filter(k => k.away <= .02).map(k => .0025 + k.n * .003));
   const order = [...sheet.photos.filter(k => k.away <= .02), ...away];
   for (const k of order) {
     const mine = grip?.k === k && travel > 6, fast = mine ? (calm ? 1 : 1 - Math.exp(-dt * 26)) : ease, at = away.indexOf(k), x0 = k.x, y0 = k.y, a0 = k.ang;
+    if (!k.awayTo) { k.xTo = sheet.xTo; k.yTo = sheet.yTo; }
     k.x = go(k.x, k.xTo, fast); k.y = go(k.y, k.yTo, fast);
+    if (!k.awayTo && k.on === 1) { k.x = sheet.x; k.y = sheet.y; }  // 塞著的照片跟著信封紙走
     k.away = go(k.away, k.awayTo);
     k.ang = go(k.ang, k.angTo, calm ? 1 : 1 - Math.exp(-dt * 22));
     k.held = go(k.held, mine && k.awayTo ? 1 : 0);
     // 被別張壓著的照片不抬起來，只亮一點
-    const here = k.awayTo && (mine || sheet.over === k), loose = here && !(at >= 0 && away.slice(at + 1).some(o => over(k, o) || over(o, k)));
+    const here = !zoomed && k.awayTo && (mine || sheet.over === k), loose = here && !(at >= 0 && away.slice(at + 1).some(o => over(k, o) || over(o, k)));
     tilt(k, loose, .3); k.glow = go(k.glow, here ? 1 : 0);
     k.on = go(k.on, k.awayTo ? 0 : 1);  // 只有還塞在切口裡的照片跟著信封走
     const base = at < 0 ? 0 : Math.max(k.lies, ...away.slice(0, at).filter(o => over(k, o) || over(o, k)).map(o => o.peak + .004));
@@ -775,16 +799,16 @@ function frameSheet(dt) {
     // 拿在手上：微微彎著，移動得越快彎得越多，停下來會晃一下再穩住
     const c = Math.cos(k.ang), n = Math.sin(k.ang), vx = (k.x - x0) / dt, vy = (k.y - y0) / dt, fastness = Math.min(.6, Math.hypot(vx, vy) * .2), way = 2 * (Math.atan2(vy, vx) - k.ang);
     const hx = sheet.aim.x * c + sheet.aim.y * n, hy = sheet.aim.y * c - sheet.aim.x * n;
-    const bend = loose ? curve(1.5 / k.w, hx, hy) : [0, 0];
+    const bend = loose ? curve(1.15 / k.w, hx, hy, k.w / 2) : [0, 0];
     if (loose && mine) { bend[0] += fastness * Math.cos(way) + Math.min(.3, Math.abs(k.ang - a0) / dt * .06); bend[1] += fastness * Math.sin(way); }
     if (spring(k.bow, bend, dt, loose, hx, hy, k.w / 2)) moving = true;
     trim(k, k.tuck * (1 - smooth(clamp(k.away * 4, 0, 1))));  // 先把角抽出來，再拿走
     const p = k.geo.attributes.position, m = k.geo.attributes.normal, B = k.bow, E = sheet.bow;
     for (let i = 0; i < p.count; i++) {
-      const x = k.flat[i * 2], y = k.flat[i * 2 + 1], [d, z, t] = bent(B, x, y), x1 = x + d * B.c, y1 = y + d * B.n;
-      const [e, ez, et] = k.on ? bent(E, k.x + x1 * c - y1 * n, k.y + x1 * n + y1 * c) : [0, 0, 0], ex = e * k.on * E.c, ey = e * k.on * E.n, g = Math.sin(et) * k.on, gx = g * E.c, gy = g * E.n;
+      const x = k.flat[i * 2], y = k.flat[i * 2 + 1], [bx, by, z, nx, ny, nz] = bent(B, x, y), x1 = x + bx, y1 = y + by;
+      const [e1, e2, ez, g1, g2] = k.on ? bent(E, k.x - sheet.x + x1 * c - y1 * n, k.y - sheet.y + x1 * n + y1 * c) : [0, 0, 0, 0, 0], ex = e1 * k.on, ey = e2 * k.on, gx = g1 * k.on, gy = g2 * k.on;
       p.setXYZ(i, x1 + ex * c + ey * n, y1 - ex * n + ey * c, z + ez * k.on);
-      m.setXYZ(i, Math.sin(t) * B.c + gx * c + gy * n, Math.sin(t) * B.n - gx * n + gy * c, Math.cos(t));
+      m.setXYZ(i, nx + gx * c + gy * n, ny - gx * n + gy * c, nz);
     }
     p.needsUpdate = m.needsUpdate = true;
     // 傾斜的軸跟著畫面，不跟著照片自己的角度
@@ -793,7 +817,7 @@ function frameSheet(dt) {
     if (k.on < 1) for (let i = 0; i < p.count; i++) dip = Math.min(dip, spotAt.fromBufferAttribute(p, i).applyQuaternion(q).z);
     k.mesh.position.set(k.x, k.y, lerp(.0025 + k.n * .003, k.lie, smooth(k.away)) - dip * (1 - k.on) + k.up * .015 + k.held * .05);
     if (k.on > 0) {
-      k.mesh.position.lerp(spotAt.copy(k.mesh.position).applyMatrix4(pile.matrix), k.on);
+      k.mesh.position.lerp(spotAt.copy(k.mesh.position).sub(deskAt.set(sheet.x, sheet.y, 0)).applyMatrix4(pile.matrix), k.on);
       q.slerp(spin.copy(pile.quaternion).multiply(q), k.on);
     }
     // 紙不穿過紙：抽出來、塞回去的途中，每一點都在信封和還插著的照片上面
@@ -814,7 +838,9 @@ function frameSheet(dt) {
   turner.rotation.set(-pitch, yaw, 0, 'XYZ');
   nearer = go(nearer, zoomed ? 1 : 0);
   // 信封的大小從頭到尾固定，旁邊一開始就留好放照片的空位
-  const box = (narrow ? [1.62, 1.8, 0, -.25] : [2.1, 1.46, .1, 0]).map((v, i) => lerp(v, (sheet.photos.every(k => k.awayTo) ? [.42, .3, .02, 0] : [.62, .47, 0, 0])[i], nearer));
+  const k = sheet.focus, near = k === 'paper' ? (sheet.photos.every(k => k.awayTo) ? [.42, .3, sheet.x + .02, sheet.y] : [.62, .47, sheet.x, sheet.y])
+    : [(k.w * Math.abs(Math.cos(k.ang)) + k.h * Math.abs(Math.sin(k.ang))) * .56, (k.h * Math.abs(Math.cos(k.ang)) + k.w * Math.abs(Math.sin(k.ang))) * .56, k.x, k.y];
+  const box = (narrow ? [1.62, 1.8, 0, -.25] : [2.1, 1.46, .1, 0]).map((v, i) => lerp(v, near[i], nearer));
   viewW = go(viewW, box[0] * 2 / pinch);
   const tan = Math.tan(camera.fov * Math.PI / 360);
   const d = Math.max(box[1] / pinch / tan, viewW / 2 / tan / camera.aspect);
@@ -967,7 +993,7 @@ function curl(k, lift) {
   for (let i = 0; i <= LIFT; i++) for (const row of [0, 1]) uv.setX(row * (LIFT + 1) + i, ease(i / LIFT));
   uv.needsUpdate = true;
 }
-const hint = () => { document.body.classList.toggle('front', table.on || !book.sheet || !zoomed); $('hint').textContent = table.on ? 'tap a book to open it, drag to move it around' : book.sheet ? 'pick up a photo to turn and move it, drop it back in the middle to tuck it in' : 'drag to turn the book, tap a page to flip it'; };
+const hint = () => { document.body.classList.toggle('front', table.on || !book.sheet || !zoomed); $('hint').textContent = table.on ? 'tap a book to open it, drag to move it around' : book.sheet ? zoomed ? 'tap to go back' : 'drag to move, tap to enlarge, drop a photo on the slits to tuck it in' : 'drag to turn the book, tap a page to flip it'; };
 function setTable(on) {
   if (on === table.on) return;
   canvas.style.pointerEvents = '';
@@ -1194,7 +1220,7 @@ function turn(dir) {
 function face() { yawTo = Math.round(yawTo / (2 * Math.PI)) * 2 * Math.PI; pitchTo = 0; pinch = 1; wake(); }
 function setZoom(on) { zoomed = on; if (on) { side = target > 1 ? 'L' : 'R'; face(); } pinch = 1; label(); wake(); }
 
-$('zoom').onclick = () => setZoom(!zoomed);
+$('zoom').onclick = () => { if (book.sheet && !zoomed) sheet.focus = 'paper'; setZoom(!zoomed); };
 $('all').onclick = () => go('all');
 addEventListener('keydown', e => {
   if (table.on) return;
@@ -1230,26 +1256,32 @@ function under(e) {
   });
   return {k, at, item:k?.awayTo ? k : k || onEnvelope(at.x, at.y) ? 'paper' : null};
 }
-const photoAt = e => under(e)?.k || null;
 function feel(e) {
   const u = e && under(e);
   sheet.over = u?.item || null;
-  if (u?.item) sheet.aim = u.item === 'paper' ? {x:u.at.x, y:u.at.y} : {x:u.at.x - u.item.x, y:u.at.y - u.item.y};
+  if (u?.item) sheet.aim = u.item === 'paper' ? {x:u.at.x - sheet.x, y:u.at.y - sheet.y} : {x:u.at.x - u.item.x, y:u.at.y - u.item.y};
   wake();
 }
 // 像用手指捏著照片的某一點拖：移動和旋轉是同一個動作。
 // 滑鼠還在信封上時以旋轉為主（右手邊往上帶是左轉，往下帶是右轉），帶離信封就整張跟著走
 function grab(e) {
-  const k = photoAt(e), at = k && onSheet(e.clientX, e.clientY);
+  if (table.on || !book.sheet || zoomed) return null;
+  const u = under(e), k = u?.k, at = k && u.at;
+  if (!k && u?.item) return {paper:true, ax:u.at.x - sheet.x, ay:u.at.y - sheet.y};  // 拿起信封紙
   return at ? {k, x:at.x, y:at.y, ax:at.x - k.x, ay:at.y - k.y, free:0} : null;
 }
 function pull(e) {
   const at = onSheet(e.clientX, e.clientY), k = grip.k;
   if (!at) return;
+  if (grip.paper) {
+    sheet.xTo = at.x - grip.ax; sheet.yTo = at.y - grip.ay;
+    for (let n = 0; n < 3; n++) { const b = keep(sheet.g, [sheet.xTo, sheet.yTo], 2.62, 2, 0), to = b && onSheet(b.clientX, b.clientY); if (to) { sheet.xTo = to.x; sheet.yTo = to.y; } }
+    return;
+  }
   const dx = at.x - grip.x, dy = at.y - grip.y;
   grip.x = at.x; grip.y = at.y;
   // 一旦帶離過信封，之後帶回來也是整張跟著走
-  grip.free = Math.max(grip.free, smooth(clamp((Math.hypot(at.x / 1.3, at.y) - .42) / .4, 0, 1)));
+  grip.free = Math.max(grip.free, smooth(clamp((Math.hypot((at.x - sheet.x) / 1.3, at.y - sheet.y) - .42) / .4, 0, 1)));
   const free = grip.free;
   let ax = at.x - k.xTo, ay = at.y - k.yTo, r = Math.hypot(ax, ay);
   if (r < .08) { ax = .08; ay = 0; r = .08; }  // 捏在正中間時，當成捏在右手邊
@@ -1263,7 +1295,7 @@ function pull(e) {
   k.xTo += (at.x - grip.ax - k.xTo) * chase; k.yTo += (at.y - grip.ay - k.yTo) * chase;
   // 回到中間、角度差一點點時，輕輕吸向切口的方向
   const off = Math.round(k.angTo / Math.PI) * Math.PI - k.angTo;
-  if (free > .9 && Math.hypot(k.xTo, k.yTo) < .55 && Math.abs(off) < .75) k.angTo += off * .14;
+  if (free > .9 && Math.hypot(k.xTo - sheet.x, k.yTo - sheet.y) < .55 && Math.abs(off) < .75) k.angTo += off * .14;
   tether(k);
 }
 function tether(k) {
@@ -1273,12 +1305,12 @@ function tether(k) {
   }
 }
 canvas.addEventListener('wheel', e => {  // 拿著照片時，滾輪也能轉
-  if (!grip?.k.awayTo) return;
+  if (!grip?.k?.awayTo) return;
   e.preventDefault(); travel = 99;
   grip.k.angTo -= clamp(e.deltaY, -60, 60) * .004; wake();
 }, {passive:false});
 // 手指按在照片上是拿照片，不要捲動網頁
-canvas.addEventListener('touchstart', e => { if (table.on ? pick(e.touches[0]) : photoAt(e.touches[0])) e.preventDefault(); }, {passive:false});
+canvas.addEventListener('touchstart', e => { if (table.on ? pick(e.touches[0]) : under(e.touches[0])?.item) e.preventDefault(); }, {passive:false});
 // 畫布疊在文字上面：碰到書或照片就拿書，空的地方讓底下的清單和按鈕接手
 const textAt = e => [...document.querySelectorAll('nav button, footer button')].find(b => { const r = b.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
 const behind = e => { const b = textAt(e); return b && !(!table.on && book.sheet ? under(e)?.item : pick(e)) ? b : null; };
@@ -1305,8 +1337,10 @@ canvas.addEventListener('pointermove', e => {
   if (table.on) return table.drag && fingers.size === 1 && travel > 6 && carry(e);
   if (grip && fingers.size === 1) {
     if (travel > 6) {
-      if (!grip.k.awayTo) { if (inside(grip.k)) return; grip.k.awayTo = 1; label(); }
-      grip.k.top = turns++;
+      if (grip.k) {
+        if (!grip.k.awayTo) { if (inside(grip.k)) return; grip.k.awayTo = 1; label(); }
+        grip.k.top = turns++;
+      }
       pull(e);
     }
   } else if (fingers.size === 2) {
@@ -1321,7 +1355,7 @@ canvas.addEventListener('pointermove', e => {
   wake();
 });
 canvas.addEventListener('pointerleave', () => table.on ? table.drag || point(null) : book?.sheet && feel(null));
-const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) { canvas.classList.remove('held'); if (grip && travel > 6 && grip.k.awayTo) { tether(grip.k); if (fits(grip.k)) tuckIn(grip.k); } grip = table.drag = null; wake(); } };
+const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) { canvas.classList.remove('held'); if (grip?.k && travel > 6 && grip.k.awayTo) { tether(grip.k); if (fits(grip.k)) tuckIn(grip.k); } grip = table.drag = null; wake(); } };
 canvas.addEventListener('pointercancel', e => { tapped = null; release(e); if (table.on) point(null); });
 canvas.addEventListener('pointerup', e => {
   if (tapped) { const b = tapped; tapped = null; if (textAt(e) === b) b.click(); return; }
@@ -1330,7 +1364,14 @@ canvas.addEventListener('pointerup', e => {
   if (table.on && travel > 6) e.pointerType === 'mouse' ? aim(e) : point(null);
   if (!table.on && book.sheet && e.pointerType !== 'mouse') feel(null);
   if (!lone || travel > 6) return;
-  if (!table.on && book.sheet) { const k = photoAt(e); if (!k) return; if (!k.awayTo) inside(k) || takeOut(k); else if (fits(k)) tuckIn(k); return; }
+  if (!table.on && book.sheet) { 
+    // 點一下：塞著的抽出來放到旁邊；放在旁邊的照片、信封紙放大看，再點一次回來
+    if (zoomed) return setZoom(false);
+    const u = under(e);
+    if (u?.k && !u.k.awayTo) inside(u.k) || takeOut(u.k, true);
+    else if (u?.item) { sheet.focus = u.item; setZoom(true); }
+    return;
+  }
   if (!table.on && single()) {  // 手機放大時一次一頁：點右半邊往後，左半邊往前
     const r = canvas.getBoundingClientRect();
     return turn(e.clientX - r.left > r.width / 2 ? 1 : -1);
