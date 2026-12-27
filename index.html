@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>黃點點的書，3D 翻閱</title>
+<title>Yellow Dot Dot, publications</title>
 <meta name="claude:search" content="An interactive 3D book viewer showing four small text booklets by the artist Yellow Dot Dot. Drag to rotate the book, tap a page or use the buttons to turn pages, zoom in to read one page at a time. Cream paper on a studio grey background. Also: flipbook, page-turning book, 翻頁書, 電子書.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#6b6871;--ink:#fff;--soft:#e6e3e6;--paper:#f3ede2;--dark:#26242a}
 *{box-sizing:border-box;min-width:0}
@@ -29,35 +31,40 @@ footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 .turn:disabled{opacity:.35;cursor:default}
 #hint{flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
 /* ?white：配合個人網站的白底版本 */
-.white{color-scheme:light;--bg:#fff;--ink:#222;--soft:#555;--paper:#222;--dark:#fff;font-family:"Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.white{color-scheme:light;--bg:#fff;--ink:rgb(0 0 0 / .75);--soft:rgb(0 0 0 / .6);--paper:none;--dark:var(--ink);font-size:14px;font-family:"Inter","Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .white h1{font-family:inherit;font-weight:400}.white h1 small{font-family:inherit}
-.white nav button[aria-pressed=true]{color:#d9200f;text-decoration:none}
-.white canvas{filter:drop-shadow(0 14px 16px rgb(40 30 20 / .22))}
+.white nav button[aria-pressed=true]{color:#f00;text-decoration:none}
+@media(hover:hover){.white button:not(:disabled):hover{color:#f00}}
+.white button,.white #where{font-size:14px}.white #hint,.white h1 small{font-size:13px}
+.white button:focus-visible,.white canvas:focus-visible{outline-color:#f00}
+.white canvas{filter:drop-shadow(0 14px 16px rgb(40 30 20 / .3)) drop-shadow(0 0 1px rgb(40 30 20 / .35))}
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
-@media(max-width:600px){h1{font-size:21px}h1 small{margin-left:6px}nav{gap:0 14px;font-size:15px}header{padding:12px 16px 0}.turn{padding:0 12px}footer{gap:4px;padding:0 8px 12px}#where{min-width:5.6em;font-size:15px}footer button{font-size:15px}.turn{padding:0 10px}h1 small{margin-left:0;display:block}}
+@media(max-width:600px){h1{font-size:21px}h1 small{margin-left:6px}nav{gap:0 14px;font-size:15px}header{padding:12px 16px 0}.turn{padding:0 12px}footer{gap:4px;padding:0 8px 12px}#where{min-width:5.6em;font-size:15px}footer button{font-size:15px}.turn{padding:0 10px}h1 small{margin-left:0;display:block}
+footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next{grid-column:span 2}#zoom,#reset{grid-column:span 3}#hint{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <header>
   <h1><span id="name"></span><small id="meta"></small></h1>
-  <nav id="list" aria-label="選一本書"></nav>
+  <nav id="list" aria-label="choose a book"></nav>
 </header>
 <main>
-  <canvas id="stage" tabindex="0" role="img" aria-label="可以旋轉和翻頁的立體書"></canvas>
-  <div id="msg">書正在打開…</div>
+  <canvas id="stage" tabindex="0" role="img" aria-label="3D book you can rotate and flip through"></canvas>
+  <div id="msg">opening the book…</div>
 </main>
 <footer>
-  <button class="turn" id="prev">上一頁</button>
+  <button class="turn" id="prev">previous page</button>
   <span id="where" aria-live="polite"></span>
-  <button class="turn" id="next">下一頁</button>
-  <button id="zoom" aria-pressed="false">放大讀</button>
-  <button id="reset">轉正</button>
-  <p id="hint">拖曳可以轉動書，點書頁就會翻頁</p>
+  <button class="turn" id="next">next page</button>
+  <button id="zoom" aria-pressed="false">zoom</button>
+  <button id="reset">reset</button>
+  <p id="hint">drag to turn the book, tap a page to flip it</p>
 </footer>
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
 
-// 一本書一行。pages 是檔案張數（含封面封底），第一個印頁碼的頁是第 3 張。
+// 一本書一行。pages 是圖檔張數：第 1 張是書名頁，最後一張是版權頁。
+// 封面和封底是空白的白紙，各佔一張，由程式加上，不用圖檔。
 const BOOKS = [
   {id:'wp', name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
   {id:'aw', name:'謝幕', en:'Afterword', year:2023, pages:24},
@@ -66,7 +73,7 @@ const BOOKS = [
 ];
 const W = .9, H = 1.5;            // 9 × 15 cm
 const SHEET = .0032;              // 紙與紙的間距
-const PAPER = '#fdf8ee';
+const PAPER = '#fffdfa';
 const SEG = 28;
 
 const $ = id => document.getElementById(id);
@@ -82,14 +89,14 @@ const smooth = t => t * t * (3 - 2 * t);
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true}); }
-catch (e) { $('msg').textContent = '這個瀏覽器沒辦法顯示 3D，換一個瀏覽器再試試看。'; throw e; }
+catch (e) { $('msg').textContent = 'This browser cannot show 3D. Please try another one.'; throw e; }
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(28, 1, .1, 40);
-scene.add(new THREE.HemisphereLight('#ffffff', '#b9b2bd', 1.6));
-const sun = new THREE.DirectionalLight('#fffaf0', 1.55);
+scene.add(new THREE.HemisphereLight('#ffffff', '#d3d1d0', 1.88));
+const sun = new THREE.DirectionalLight('#fffefa', 1.5);
 sun.position.set(-1.6, 2.2, 3.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -127,20 +134,20 @@ function openBook(b) {
     l.geo.dispose();
   }
   book = b; target = 0; zoomed = false; side = 'R'; pinch = 1;
-  leaves = Array.from({length:b.pages / 2}, (_, i) => makeLeaf(i));
+  leaves = Array.from({length:b.pages / 2 + 2}, (_, i) => makeLeaf(i));
   if (!touched) { yaw = yawTo = -.35; pitch = pitchTo = .3; }
-  $('name').textContent = b.name;
-  $('meta').textContent = `${b.en}，${b.year}`;
+  $('name').textContent = b.en;
+  $('meta').textContent = `${b.name}　${b.year}`;
   for (const n of $('list').children) n.setAttribute('aria-pressed', n.dataset.id === b.id);
-  $('msg').textContent = '書正在打開…';
-  dress(true);
+  $('msg').textContent = '';
+  dress();
   label();
 }
 
 // 只留目前翻到的前後幾張圖，手機記憶體才不會爆
 const loader = new THREE.TextureLoader();
-function setFace(mesh, n, isBack, first) {
-  if (mesh.userData.page === n) return;
+function setFace(mesh, n, isBack) {
+  if (n < 1 || n > book.pages || mesh.userData.page === n) return;  // 封面、封底留白
   mesh.userData.page = n;
   const mine = loadId;
   loader.load(`books/${book.id}/${String(n).padStart(2, '0')}.webp`, t => {
@@ -149,18 +156,18 @@ function setFace(mesh, n, isBack, first) {
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     if (isBack) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; }
     mesh.material.map = t;
-    if (first) $('msg').textContent = '';
+    $('msg').textContent = '';
     wake();
   }, undefined, () => {
     if (mine !== loadId) return;
     mesh.userData.page = 0;
-    if (first) $('msg').textContent = '圖片沒有載入，請重新整理一次。';
+    $('msg').textContent = 'Some pages did not load. Please refresh.';
   });
 }
-function dress(fresh) {
+function dress() {
   leaves.forEach((l, i) => {
-    const near = i >= target - 3 && i <= target + 2 || i === 0 || i === leaves.length - 1;
-    if (near) { setFace(l.front, i * 2 + 1, false, fresh && i === 0); setFace(l.back, i * 2 + 2, true); }
+    const near = i >= target - 3 && i <= target + 2;
+    if (near) { setFace(l.front, i * 2 - 1, false); setFace(l.back, i * 2, true); }
     else for (const m of [l.front, l.back]) if (m.userData.page) {
       if (m.material.map !== blank) m.material.map.dispose();
       m.material.map = blank; m.userData.page = 0;
@@ -232,26 +239,28 @@ function wake() { if (!awake) { awake = true; last = performance.now(); requestA
 
 function label() {
   const N = leaves.length, end = target === N;
-  const l = target * 2 - 2, r = target * 2 - 1;
-  $('where').textContent = target === 0 ? '封面' : end ? '封底' : single() ? (side === 'R' ? `第 ${r} 頁` : l < 1 ? '封面裡' : `第 ${l} 頁`) : l < 1 ? `第 ${r} 頁` : `第 ${l}–${r} 頁`;
+  const l = target * 2 - 4, r = target * 2 - 3;
+  const spread = target === 1 ? 'title page' : target === N - 1 ? 'colophon' : l < 1 ? `P${r}` : `P${l}.${r}`;
+  const page = target === 1 || target === N - 1 ? spread : side === 'R' ? `P${r}` : l < 1 ? 'blank' : `P${l}`;
+  $('where').textContent = target === 0 ? 'cover' : end ? 'back cover' : single() ? page : spread;
   $('prev').disabled = target === 0;
   $('next').disabled = end;
   $('zoom').setAttribute('aria-pressed', zoomed);
-  $('zoom').textContent = zoomed ? '看整本' : '放大讀';
+  $('zoom').textContent = zoomed ? 'whole book' : 'zoom';
 }
 function turn(dir) {
   const N = leaves.length;
-  if (single() && target > 0 && target < N && (dir > 0) === (side === 'L')) side = dir > 0 ? 'R' : 'L';
+  if (single() && target > 1 && target < N - 1 && (dir > 0) === (side === 'L')) side = dir > 0 ? 'R' : 'L';
   else {
     const t = clamp(target + dir, 0, N);
     if (t === target) return;
-    target = t; side = dir > 0 ? 'L' : 'R';
+    target = t; side = t === 1 ? 'R' : t === N - 1 ? 'L' : dir > 0 ? 'L' : 'R';
     dress();
   }
   label(); wake();
 }
 function face() { yawTo = Math.round(yawTo / (2 * Math.PI)) * 2 * Math.PI; pitchTo = 0; pinch = 1; wake(); }
-function setZoom(on) { zoomed = on; if (on) { side = target ? 'L' : 'R'; face(); } pinch = 1; label(); wake(); }
+function setZoom(on) { zoomed = on; if (on) { side = target > 1 ? 'L' : 'R'; face(); } pinch = 1; label(); wake(); }
 
 $('prev').onclick = () => turn(-1);
 $('next').onclick = () => turn(1);
@@ -311,7 +320,7 @@ new ResizeObserver(() => {
   wake();
 }).observe(canvas);
 
-$('list').innerHTML = BOOKS.map(b => `<button data-id="${b.id}">${b.name}</button>`).join('');
+$('list').innerHTML = BOOKS.map(b => `<button data-id="${b.id}">${b.en}</button>`).join('');
 $('list').onclick = e => { const b = BOOKS.find(b => b.id === e.target.dataset.id); if (b) location.hash = b.id; };
 const route = () => openBook(BOOKS.find(b => b.id === location.hash.slice(1)) || BOOKS[0]);
 addEventListener('hashchange', () => { route(); wake(); });
