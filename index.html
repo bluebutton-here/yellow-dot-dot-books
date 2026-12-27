@@ -21,12 +21,14 @@ nav small{font-size:10px;margin-left:10px}
 nav button[aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
 main{position:relative}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline-offset:-4px}
+canvas.move{cursor:move}
+canvas.turn{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke-linecap='round'%3E%3Cg stroke='%23fff' stroke-width='4'%3E%3Cpath d='M19 12a7 7 0 1 1-2.5-5.4M17 2.500v4.500h-4.500'/%3E%3C/g%3E%3Cg stroke='%23222' stroke-width='1.6'%3E%3Cpath d='M19 12a7 7 0 1 1-2.5-5.4M17 2.500v4.500h-4.500'/%3E%3C/g%3E%3C/svg%3E") 12 12,grab}
 canvas.held{cursor:grabbing}
 #msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;pointer-events:none}
 #msg:empty{display:none}
 footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;align-items:center}
 #where{min-width:7.5em;text-align:center;font-variant-numeric:tabular-nums}
-#hint{flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
+#hint{text-wrap:balance;flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
 /* ?white：配合個人網站的白底版本 */
 .white{color-scheme:light;--bg:#fff;--ink:rgb(0 0 0 / .75);--soft:rgb(0 0 0 / .6);--paper:none;--dark:var(--ink);font-size:14px;font-family:"Inter","Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .white nav button.over,.white nav button[aria-pressed=true]{color:#f00;text-decoration:none}
@@ -301,7 +303,7 @@ function makeSheet() {
   for (let i = 0; i < at.count; i++) uv.setXY(i, (at.getX(i) * DPU + MID[0]) / 3509, 1 - (MID[1] - at.getY(i) * DPU) / 2482);
   const front = slick({shadowSide:THREE.DoubleSide}), plain = slick({side:THREE.BackSide, shadowSide:THREE.DoubleSide});
   const base = add(geo, front);
-  add(geo, plain);
+  add(geo, plain).receiveShadow = false;
   shot('books/bs/paper.webp', front);
   const line = new THREE.MeshBasicMaterial({color:'#a3a6aa'});
   const photos = PHOTOS.map((p, n) => {
@@ -313,7 +315,7 @@ function makeSheet() {
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(24).map((_, i) => i % 3 === 2 ? 1 : 0), 3));
     geo.setIndex([1,2,3, 1,3,4, 1,4,5, 1,5,6, 1,6,7, 1,7,0]);
     const mesh = add(geo, mat);
-    add(geo, white, mesh);
+    add(geo, white, mesh).receiveShadow = false;
     shot(`books/bs/${n + 1}.webp`, mat);
     // 切口跟著照片塞進去的角度；背面看得到塞過去的四個角
     const slits = new THREE.Group(), tabs = new THREE.Group();
@@ -329,7 +331,7 @@ function makeSheet() {
     }
     slits.position.z = .0015; tabs.position.z = -.004 - n * .001;
     g.add(slits, tabs);
-    const k = {...p, n, mesh, geo, mat, slits, tabs, ang:0, angTo:0, away:0, awayTo:0, held:0, cut:-1};
+    const k = {...p, n, mesh, geo, mat, slits, tabs, ang:0, angTo:0, away:0, awayTo:0, x:0, y:0, xTo:0, yTo:0, top:n, held:0, cut:-1};
     mesh.userData.photo = k;
     mesh.position.z = .006 + n * .007;
     trim(k, TUCK);
@@ -351,20 +353,37 @@ function trim(k, c) {
 }
 let sheet = null, grip = null, spreadOut = 0, nearer = 0;
 const inside = k => sheet.photos.some(o => o.n > k.n && !o.awayTo);  // 外面還有照片壓著
-function toggle(k) { k.awayTo = k.awayTo ? 0 : 1; label(); wake(); }
+let turns = 5;
+function put(k, x, y) {
+  const [mx, lo, hi] = camera.aspect < 1.25 ? [1.4, 1.65, 1.05] : [1.95, 1.1, 1.1];
+  k.xTo = clamp(x, -mx, mx); k.yTo = clamp(y, -lo, hi);
+}
+// 點一下：把四個角抽出來，照片浮在紙上，等人拉走；再點一下：塞回切口
+function toggle(k, aside) {
+  k.awayTo = k.awayTo ? 0 : 1; k.top = turns++;
+  put(k, ...(!k.awayTo ? [0, 0] : aside ? (camera.aspect < 1.25 ? k.small : k.out) : [.05, .06]));
+  label(); wake();
+}
 function frameSheet(dt) {
   let moving = false;
   const ease = calm ? 1 : 1 - Math.exp(-dt * 6);
   const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0004) return b; moving = true; return v; };
   const narrow = camera.aspect < 1.25;
+  if (grip?.move) {  // 畫面在縮放時也要跟著手
+    const at = onSheet(grip.x, grip.y);
+    if (at) { grip.k.xTo = at.x - grip.dx; grip.k.yTo = at.y - grip.dy; }
+  }
   for (const k of sheet.photos) {
+    const mine = grip?.k === k && travel > 6, fast = mine ? (calm ? 1 : 1 - Math.exp(-dt * 26)) : ease;
+    k.x = go(k.x, k.xTo, fast); k.y = go(k.y, k.yTo, fast);
     k.away = go(k.away, k.awayTo);
     k.ang = go(k.ang, k.angTo, calm ? 1 : 1 - Math.exp(-dt * 22));
-    k.held = go(k.held, grip === k && travel > 6 && !k.awayTo && !inside(k) ? 1 : 0);
-    const spot = narrow ? k.small : k.out, up = inside(k) ? 0 : Math.sin(Math.PI * k.away) * .4;
-    k.mesh.position.set(spot[0] * k.away, spot[1] * k.away, lerp(.006 + k.n * .007, 0, k.away) + up + k.held * .035);
+    k.held = go(k.held, mine && (k.awayTo || !inside(k)) ? 1 : 0);
+    const onPaper = Math.abs(k.x) < 1.75 && Math.abs(k.y) < 1.4 ? .1 : 0;  // 在信封上面時浮著
+    const rest = lerp(.006 + k.n * .007, onPaper + sheet.photos.filter(o => o.top < k.top).length * .005, smooth(k.away));
+    k.mesh.position.set(k.x, k.y, rest + k.held * lerp(.035, .16, k.away));
     k.mesh.rotation.z = k.ang;
-    trim(k, TUCK * (1 - smooth(clamp(k.away * 5, 0, 1))) * (1 - k.held));  // 先把角抽出來，再拿走
+    trim(k, TUCK * (1 - smooth(clamp(k.away * 4, 0, 1))) * (1 - k.held));  // 先把角抽出來，再拿走
     k.tabs.visible = k.cut > TUCK * .5;
     if (!k.awayTo) k.slits.rotation.z = k.tabs.rotation.z = k.ang;
   }
@@ -461,9 +480,9 @@ function setTable(on) {
   table.on = on; point(null);
   table.group.visible = on; turner.visible = !on;
   document.body.classList.toggle('table', on);
-  canvas.classList.toggle('again');
+  canvas.classList.toggle('again'); canvas.classList.remove('move', 'turn');
   if (on) lamp(2.8, 1.95);
-  $('hint').textContent = on ? 'tap a book to open it' : book.sheet ? 'drag a photo to turn it, tap it to take it out or tuck it back' : 'drag to turn the book, tap a page to flip it';
+  $('hint').textContent = on ? 'tap a book to open it' : book.sheet ? 'tap a photo to take it out or tuck it back, drag to move it, drag a corner to turn it' : 'drag to turn the book, tap a page to flip it';
 }
 function openTable() {
   $('msg').textContent = '';
@@ -576,7 +595,7 @@ function label() {
 function turn(dir) {
   if (book.sheet) {  // 往後：拿出最外面那張；往前：把最後拿出來的塞回去
     const k = dir > 0 ? sheet.photos.findLast(k => !k.awayTo) : sheet.photos.find(k => k.awayTo);
-    return k && toggle(k);
+    return k && toggle(k, true);
   }
   const N = leaves.length;
   if (single() && target > 1 && target < N - 1 && (dir > 0) === (side === 'L')) side = dir > 0 ? 'R' : 'L';
@@ -607,25 +626,34 @@ function pick(e) {
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
   return ray.intersectObjects(table.on ? table.books.map(k => k.zone) : book.sheet ? [...sheet.photos.map(k => k.mesh), sheet.base] : leaves.flatMap(l => [l.front, l.back]), false)[0];
 }
-// 滑鼠在紙面上，相對於這張照片中心的方向
+// 滑鼠落在紙面上的哪裡
 const flat = new THREE.Plane(), spot = new THREE.Vector3(), mid = new THREE.Vector3(), up = new THREE.Vector3();
-function bearing(e, k) {
-  k.mesh.getWorldPosition(mid);
-  flat.setFromNormalAndCoplanarPoint(up.set(0, 0, 1).transformDirection(sheet.g.matrixWorld), mid);
+function onSheet(cx, cy) {
+  flat.setFromNormalAndCoplanarPoint(up.set(0, 0, 1).transformDirection(sheet.g.matrixWorld), sheet.g.getWorldPosition(mid));
   const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
-  if (!ray.ray.intersectPlane(flat, spot)) return null;
-  sheet.g.worldToLocal(spot).sub(k.mesh.position);
-  return Math.hypot(spot.x, spot.y) < .06 ? null : Math.atan2(spot.y, spot.x);
+  ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2), camera);
+  return ray.ray.intersectPlane(flat, spot) && sheet.g.worldToLocal(spot);
 }
-let from = null;
 const photoAt = e => !table.on && book.sheet ? pick(e)?.object.userData.photo || null : null;
-// 手指按在照片上是轉照片，不要捲動網頁
+// 塞著的時候拖曳是轉方向；拿出來以後，抓中間是移動，抓四個角是轉方向
+function grab(e) {
+  const k = photoAt(e), at = k && onSheet(e.clientX, e.clientY);
+  if (!at) return null;
+  const dx = at.x - k.x, dy = at.y - k.y, c = Math.cos(k.ang), n = Math.sin(k.ang);
+  const move = !!k.awayTo && (Math.abs(dx * c + dy * n) < k.w * .3 || Math.abs(dy * c - dx * n) < k.h * .3);
+  return {k, move, dx, dy, x:e.clientX, y:e.clientY, from:Math.atan2(dy, dx)};
+}
+canvas.addEventListener('wheel', e => {  // 拿著照片時，滾輪也能轉
+  if (!grip) return;
+  e.preventDefault(); travel = 99;
+  grip.k.angTo -= clamp(e.deltaY, -60, 60) * .004; wake();
+}, {passive:false});
+// 手指按在照片上是拿照片，不要捲動網頁
 canvas.addEventListener('touchstart', e => { if (photoAt(e.touches[0])) e.preventDefault(); }, {passive:false});
 const aim = e => { const h = pick(e); point(h?.object.userData.book || null, h?.uv); };
 canvas.addEventListener('pointerdown', e => {
   if (table.on) aim(e);
-  if (!fingers.size) { travel = 0; grip = photoAt(e); from = grip && bearing(e, grip); }
+  if (!fingers.size) { travel = 0; grip = grab(e); }
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   canvas.setPointerCapture(e.pointerId);
   canvas.classList.add('held');
@@ -634,15 +662,23 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const was = fingers.get(e.pointerId);
   if (table.on && (was || e.pointerType === 'mouse')) aim(e);
-  if (!was) return;
+  if (!was) {
+    const g = !table.on && book.sheet && grab(e);
+    canvas.classList.toggle('move', !!g && g.move); canvas.classList.toggle('turn', !!g && !g.move);
+    return;
+  }
   const dx = e.clientX - was[0], dy = e.clientY - was[1];
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   travel += Math.hypot(dx, dy);
   if (table.on) return;
   if (grip && fingers.size === 1) {
-    const to = bearing(e, grip);
-    if (to !== null && from !== null) grip.angTo += Math.atan2(Math.sin(to - from), Math.cos(to - from));
-    from = to;
+    grip.x = e.clientX; grip.y = e.clientY;
+    if (travel > 6) grip.k.top = turns++;
+    const at = !grip.move && onSheet(grip.x, grip.y);
+    if (at) {
+      const to = Math.atan2(at.y - grip.k.y, at.x - grip.k.x), d = to - grip.from;
+      grip.k.angTo += Math.atan2(Math.sin(d), Math.cos(d)); grip.from = to;
+    }
   } else if (fingers.size === 2) {
     const [a, b] = [...fingers.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]);
     if (gap) pinch = clamp(pinch * g / gap, .7, 3);
@@ -655,7 +691,7 @@ canvas.addEventListener('pointermove', e => {
   wake();
 });
 canvas.addEventListener('pointerleave', () => table.on && point(null));
-const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) { canvas.classList.remove('held'); grip = null; wake(); } };
+const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) { canvas.classList.remove('held'); if (grip?.move && travel > 6) put(grip.k, grip.k.xTo, grip.k.yTo); grip = null; wake(); } };
 canvas.addEventListener('pointercancel', e => { release(e); if (table.on) point(null); });
 canvas.addEventListener('pointerup', e => {
   const lone = fingers.size === 1 && fingers.has(e.pointerId);
