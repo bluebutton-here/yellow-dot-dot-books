@@ -746,10 +746,11 @@ function finer(geo, most) {
 // v 記彎多少、朝哪邊（角度兩倍，左右對稱才不會跳），用彈簧追目標，所以拿起來會軟軟地晃一下
 const bow = () => ({v:[0, 0], s:[0, 0], k:0, c:1, n:0, o:0, g:0, far:1});
 function spring(b, to, dt, loose, x = 0, y = 0, half = 1, firm = 1) {  // firm：越硬的紙彈回來越快
-  const stiff = (loose ? 11 : 7) * firm, damp = 2 * stiff * (calm ? 1 : loose ? .36 : .9);
+  const w = (calm ? 40 : loose ? 13 : 10) * firm, e = Math.exp(-w * dt);  // 臨界阻尼：跟著手走，停就停，不回彈
   let busy = false;
   for (let i = 0; i < 2; i++) {
-    b.s[i] += ((to[i] - b.v[i]) * stiff * stiff - b.s[i] * damp) * dt; b.v[i] += b.s[i] * dt;
+    const x = b.v[i] - to[i], c = b.s[i] + w * x;
+    b.v[i] = to[i] + (x + c * dt) * e; b.s[i] = (b.s[i] - c * w * dt) * e;
     if (Math.abs(to[i] - b.v[i]) < .0008 && Math.abs(b.s[i]) < .008) { b.v[i] = to[i]; b.s[i] = 0; } else busy = true;
   }
   b.k = Math.hypot(...b.v);
@@ -783,7 +784,7 @@ function put(k, x, y) {
 }
 // 把四個角抽出來：浮在紙上等人拉走，或放到旁邊的空位
 function takeOut(k, aside) {
-  k.awayTo = 1; k.top = turns++;
+  k.awayTo = 1; k.top = turns++; k.below = false; k.gone = true;
   if (aside) {  // 信封紙被移過的話，換一個沒被蓋住的空位
     const spots = PHOTOS.map(p => camera.aspect < 1.25 ? p.small : p.out), mine = spots[k.n], gap = ([x, y]) => Math.hypot((x - sheet.xTo) / 1.4, y - sheet.yTo) + Math.min(0, ...sheet.photos.filter(o => o !== k && o.awayTo).map(o => Math.hypot(o.xTo - x, o.yTo - y) - .7)) * 5;
     put(k, ...(gap(mine) > .8 ? mine : spots.reduce((a, b) => gap(b) > gap(a) ? b : a)));
@@ -791,6 +792,11 @@ function takeOut(k, aside) {
   label(); wake();
 }
 // 塞進去：切口只有一個方向，照片要是正的或上下顛倒；外面大張的先塞了，裡面小張的切口就被擋住
+function loosen(k) {  // 四個角離開切口，照片還在原位
+  k.awayTo = 1; k.top = turns++; k.below = k.gone = false;
+  k.xTo = sheet.xTo; k.yTo = sheet.yTo;
+  label(); wake();
+}
 function tuckIn(k) {
   k.awayTo = 0; k.xTo = sheet.xTo; k.yTo = sheet.yTo; k.angTo = Math.round(k.angTo / Math.PI) * Math.PI;
   label(); wake();
@@ -814,6 +820,7 @@ function onEnvelope(x, y) {
 const dots = k => { const c = Math.cos(k.ang), n = Math.sin(k.ang), P = []; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const x = i * k.w / 6, y = j * k.h / 6; P.push([k.x + x * c - y * n, k.y + x * n + y * c]); } return P; };
 const over = (a, b) => { const c = Math.cos(b.ang), n = Math.sin(b.ang), hit = ([x, y]) => Math.abs((x - b.x) * c + (y - b.y) * n) < b.w / 2 && Math.abs((y - b.y) * c - (x - b.x) * n) < b.h / 2; return dots(a).some(hit); };
 // 把信封紙、字、切口一起彎起來
+const backing = o => 1 - .08 * o.photos.filter(k => !k.awayTo).length;  // 塞著的照片越多，信封紙越挺
 function bendSoft(sheet) {
   for (const q of sheet.soft) {
     const p = q.geo.attributes.position, m = q.geo.attributes.normal, a = q.ang?.() || 0, c = Math.cos(a), n = Math.sin(a), B = sheet.bow;
@@ -858,24 +865,27 @@ function frameSheet(dt) {
   const {pile} = sheet;
   // 信封和拿出來的照片各自平放在桌上。有照片壓在信封上時，信封就不抬起來
   const away = sheet.photos.filter(k => k.away > .02).sort((a, b) => a.top - b.top);
-  for (const k of away) k.lies = dots(k).some(([x, y]) => onEnvelope(x, y)) ? .021 : 0;
-  const moved = grip?.paper && travel > 6, free = !zoomed && (moved || sheet.over === 'paper' && !away.some(k => k.lies)), quick = moved ? (calm ? 1 : 1 - Math.exp(-dt * 22)) : ease;
+  let rest = 0;  // 信封紙蓋在照片上時，墊高剛好那麼一點
+  for (const k of away) { k.meets = dots(k).some(([x, y]) => onEnvelope(x, y)); if (k.meets && k.below) rest = Math.max(rest, k.peak + .003); }
+  sheet.rest = Math.max(rest, go(sheet.rest || 0, rest));
+  for (const k of away) k.lies = k.meets && !k.below ? sheet.rest + .021 : 0;
+  const moved = grip?.paper && travel > 6, free = !zoomed && (moved || sheet.over === 'paper') && !away.some(k => k.lies), quick = moved ? (calm ? 1 : 1 - Math.exp(-dt * 22)) : ease;
   sheet.x = go(sheet.x, sheet.xTo, quick); sheet.y = go(sheet.y, sheet.yTo, quick);
-  tilt(sheet, free, .06);
+  tilt(sheet, free, .022);
   // 彎的方向：從捏著的地方往另一頭。捏在正中間時順著長邊
   const curve = (much, x, y, half) => { const f = Math.min(1, Math.hypot(x, y) / half / .5), a = 2 * Math.atan2(y, x), p = 1 - f + f * Math.cos(a), q = f * Math.sin(a), l = much / Math.max(.05, Math.hypot(p, q)); return [p * l, q * l]; };
-  if (spring(sheet.bow, free ? curve(.125, sheet.aim.x, sheet.aim.y, 1.2) : [0, 0], dt, free, sheet.aim.x, sheet.aim.y, 1.2)) moving = true;
+  if (spring(sheet.bow, free ? curve(.026 * backing(sheet), sheet.aim.x, sheet.aim.y, 1.2) : [0, 0], dt, free, sheet.aim.x, sheet.aim.y, 1.2)) moving = true;
   pile.rotation.set(sheet.rx, sheet.ry, 0); pile.position.set(sheet.x, sheet.y, 0); pile.updateMatrix();
   bendSoft(sheet);
   // 垂下來最低的地方剛好在桌面上，不會沉進去
   let low = 0;
   for (let i = 0, p = sheet.geo.attributes.position; i < p.count; i++) low = Math.min(low, spotAt.fromBufferAttribute(p, i).applyMatrix4(pile.matrix).z);
-  pile.position.z = sheet.up * (moved ? .03 : .012) - low;
+  pile.position.z = sheet.rest + sheet.up * (moved ? .03 : .012) - low;
   pile.updateMatrix(); backTo.copy(pile.matrix).invert();
   const piled = Math.max(-.0005, ...sheet.photos.filter(k => k.away <= .02).map(k => .0025 + k.n * .003));
   const order = [...sheet.photos.filter(k => k.away <= .02), ...away];
   for (const k of order) {
-    const mine = grip?.k === k && travel > 6, fast = mine ? (calm ? 1 : 1 - Math.exp(-dt * 26)) : ease, at = away.indexOf(k), x0 = k.x, y0 = k.y, a0 = k.ang;
+    const mine = grip?.k === k && travel > 6, fast = mine ? (calm ? 1 : 1 - Math.exp(-dt * 26)) : ease, at = away.indexOf(k);
     if (!k.awayTo) { k.xTo = sheet.xTo; k.yTo = sheet.yTo; }
     k.x = go(k.x, k.xTo, fast); k.y = go(k.y, k.yTo, fast);
     if (!k.awayTo && k.on === 1) { k.x = sheet.x; k.y = sheet.y; }  // 塞著的照片跟著信封紙走
@@ -883,16 +893,15 @@ function frameSheet(dt) {
     k.ang = go(k.ang, k.angTo, calm ? 1 : 1 - Math.exp(-dt * 22));
     k.held = go(k.held, mine && k.awayTo ? 1 : 0);
     // 被別張壓著的照片不抬起來，只亮一點
-    const here = !zoomed && k.awayTo && (mine || sheet.over === k), loose = here && !(at >= 0 && away.slice(at + 1).some(o => over(k, o) || over(o, k)));
-    tilt(k, loose, .3); k.glow = go(k.glow, here ? 1 : 0);
+    const here = !zoomed && k.awayTo && (mine || sheet.over === k), loose = here && !(k.below && k.meets) && !(at >= 0 && away.slice(at + 1).some(o => over(k, o) || over(o, k)));
+    tilt(k, loose, .14); k.glow = go(k.glow, here ? 1 : 0);
     k.on = go(k.on, k.awayTo ? 0 : 1);  // 只有還塞在切口裡的照片跟著信封走
     const base = at < 0 ? 0 : Math.max(k.lies, ...away.slice(0, at).filter(o => over(k, o) || over(o, k)).map(o => o.peak + .004));
     k.lie = Math.max(base, go(k.lie, base));
-    // 拿在手上：微微彎著，移動得越快彎得越多，停下來會晃一下再穩住
-    const c = Math.cos(k.ang), n = Math.sin(k.ang), vx = (k.x - x0) / dt, vy = (k.y - y0) / dt, fastness = Math.min(.1, Math.hypot(vx, vy) * .04), way = 2 * (Math.atan2(vy, vx) - k.ang);
+    // 拿在手上：像相片紙，只有捏著的附近有一點點弧
+    const c = Math.cos(k.ang), n = Math.sin(k.ang);
     const hx = sheet.aim.x * c + sheet.aim.y * n, hy = sheet.aim.y * c - sheet.aim.x * n;
     const bend = loose ? curve(.13 / k.w, hx, hy, k.w / 2) : [0, 0];
-    if (loose && mine) { bend[0] += fastness * Math.cos(way) + Math.min(.05, Math.abs(k.ang - a0) / dt * .012); bend[1] += fastness * Math.sin(way); }
     if (spring(k.bow, bend, dt, loose, hx, hy, k.w / 2, 1.5)) moving = true;
     trim(k, k.tuck * (1 - smooth(clamp(k.away * 4, 0, 1))));  // 先把角抽出來，再拿走
     const p = k.geo.attributes.position, m = k.geo.attributes.normal, B = k.bow, E = sheet.bow;
@@ -918,7 +927,7 @@ function frameSheet(dt) {
     for (let i = 0; i < p.count; i++) {
       const w = spotAt.fromBufferAttribute(p, i).applyMatrix4(k.mesh.matrix);
       k.peak = Math.max(k.peak, w.z);
-      if (at >= 0 && onEnvelope(w.x, w.y)) { w.applyMatrix4(backTo); push = Math.max(push, drop(E, w.x, w.y) + piled + .003 - w.z); }
+      if (at >= 0 && !k.below && onEnvelope(w.x, w.y)) { w.applyMatrix4(backTo); push = Math.max(push, drop(E, w.x, w.y) + piled + .003 - w.z); }
     }
     k.mesh.position.z += push; k.peak += push;
     k.mat.emissiveIntensity = .1 * k.glow;
@@ -1083,7 +1092,7 @@ function curl(k, lift) {
   for (let i = 0; i <= LIFT; i++) for (const row of [0, 1]) uv.setX(row * (LIFT + 1) + i, ease(i / LIFT));
   uv.needsUpdate = true;
 }
-const hint = () => { document.body.classList.toggle('front', table.on || !book.sheet || !zoomed); $('hint').textContent = table.on ? 'tap a book to open it, drag to move it around' : book.sheet ? zoomed ? 'tap to go back' : 'drag to move, tap to enlarge, drop a photo on the slits to tuck it in' : 'drag to turn the book, tap a page to flip it'; };
+const hint = () => { document.body.classList.toggle('front', table.on || !book.sheet || !zoomed); $('hint').textContent = table.on ? 'tap a book to open it, drag to move it around' : book.sheet ? zoomed ? 'tap to go back' : 'tap a photo to loosen it, drag to move and turn it, drop it on the slits to tuck it in' : 'drag to turn the book, tap a page to flip it'; };
 function setTable(on) {
   if (on === table.on) return;
   canvas.style.pointerEvents = '';
@@ -1187,7 +1196,7 @@ function frameTable(dt) {
     const kg = heft(k.b), slow = calm ? 1 : 1 - Math.exp(-dt * lerp(9, free ? 3.6 : 5, kg)), ply = lerp(1, .34, kg);
     k.up = go(k.up, free ? 1 : 0, slow); k.glow = go(k.glow || 0, held ? 1 : 0); k.slide = go(k.slide || 0, free && !taken ? ply : 0, slow);
     // 抓著的那一側先起來，另一端因為重量往下沉；信封紙幾乎不傾斜，靠自己彎
-    const gx = taken ? table.drag.x / k.bw : 0, gy = taken ? table.drag.y / k.bh : 0, flat = k.geo ? 1 : .3, vx = k.v?.[0] || 0, vy = k.v?.[1] || 0;
+    const gx = taken ? table.drag.x / k.bw : 0, gy = taken ? table.drag.y / k.bh : 0, flat = k.geo ? 1 : .12, vx = k.v?.[0] || 0, vy = k.v?.[1] || 0;
     k.rx = go(k.rx, taken ? clamp(gy * lerp(.16, .3, kg) + clamp(vy * .05, -.12, .12) * ply, -.24, .24) * flat : free ? (.2 - table.aim.y * .62) * ply * flat : 0, slow);
     k.ry = go(k.ry, taken ? clamp(-gx * lerp(.16, .3, kg) - clamp(vx * .05, -.12, .12) * ply, -.24, .24) * flat : free ? table.aim.x * ply * flat : 0, slow);
     const clear = Math.abs(Math.sin(k.rx)) * k.bh / 2 + Math.abs(Math.sin(k.ry)) * k.bw / 2;  // 剛好讓最低的那個角離開桌面
@@ -1197,7 +1206,7 @@ function frameTable(dt) {
     if (!k.geo) {  // 信封紙一拿起來就彎：從手指的地方拱起來，往下、往靠近人的這邊垂
       const o = k.sheet, hand = taken ? [table.drag.x, table.drag.y] : [table.aim.x * 1.4, Math.max(.35, table.aim.y * 1.4)];
       const at = [hand[0] * .55, Math.max(.3, hand[1])], a = 2 * Math.atan2(at[1], at[0]);
-      if (spring(o.bow, free ? [.19 * Math.cos(a), .19 * Math.sin(a)] : [0, 0], dt, free, ...at, 1)) moving = true;
+      if (spring(o.bow, free ? [.03 * Math.cos(a), .03 * Math.sin(a)] : [0, 0], dt, free, ...at, 1)) moving = true;
       const low = bendSheet(o);
       k.g.position.z = k.base + .006 - low + .02 * k.up;
       return;
@@ -1360,14 +1369,19 @@ function under(e) {
   const at = onSheet(e.clientX, e.clientY);
   if (!at) return null;
   const rank = k => k.awayTo ? 10 + k.top : k.n;
-  const k = [...sheet.photos].sort((a, b) => rank(b) - rank(a)).find(k => {
+  const paper = onEnvelope(at.x, at.y), k = [...sheet.photos].sort((a, b) => rank(b) - rank(a)).find(k => {
+    if (k.awayTo && k.below && paper) return false;  // 被信封紙蓋住的地方
     const dx = at.x - k.x, dy = at.y - k.y, c = Math.cos(k.ang), n = Math.sin(k.ang);
     return Math.abs(dx * c + dy * n) < k.w / 2 && Math.abs(dy * c - dx * n) < k.h / 2;
   });
-  return {k, at, item:k?.awayTo ? k : k || onEnvelope(at.x, at.y) ? 'paper' : null};
+  return {k, at, item:k?.awayTo ? k : k || paper ? 'paper' : null};
 }
 function feel(e) {
   const u = e && under(e);
+  if (grip && travel > 6 && (grip.paper || grip.k?.awayTo)) {  // 拿著一張紙的時候，只有那一張有反應，經過別張也不會把別張帶起來
+    sheet.over = grip.k || 'paper'; sheet.aim = {x:grip.ax, y:grip.ay};  // 捏著的地方不變，移動時弧就不會晃
+    return wake();
+  }
   sheet.over = u?.item || null;
   if (u?.item) sheet.aim = u.item === 'paper' ? {x:u.at.x - sheet.x, y:u.at.y - sheet.y} : {x:u.at.x - u.item.x, y:u.at.y - u.item.y};
   wake();
@@ -1384,6 +1398,10 @@ function pull(e) {
   const at = onSheet(e.clientX, e.clientY), k = grip.k;
   if (!at) return;
   if (grip.paper) {
+    if (!grip.on) {  // 剛拿起信封紙：本來壓在它上面的照片留在上面，其他的它就從上方經過，照片都不動
+      grip.on = true;
+      for (const k of sheet.photos) if (k.awayTo && !dots(k).some(([x, y]) => onEnvelope(x, y))) k.below = true;
+    }
     sheet.xTo = at.x - grip.ax; sheet.yTo = at.y - grip.ay;
     for (let n = 0; n < 3; n++) { const b = keep(sheet.g, [sheet.xTo, sheet.yTo], 2.62, 2, 0), to = b && onSheet(b.clientX, b.clientY); if (to) { sheet.xTo = to.x; sheet.yTo = to.y; } }
     return;
@@ -1403,9 +1421,10 @@ function pull(e) {
   const stay = lerp(.3, 1, free), chase = free * .3;
   k.xTo += dx * stay; k.yTo += dy * stay;
   k.xTo += (at.x - grip.ax - k.xTo) * chase; k.yTo += (at.y - grip.ay - k.yTo) * chase;
+  if (Math.hypot(k.xTo - sheet.x, k.yTo - sheet.y) > .4) k.gone = true;  // 離開過切口，再丟回來才會塞回去
   // 回到中間、角度差一點點時，輕輕吸向切口的方向
   const off = Math.round(k.angTo / Math.PI) * Math.PI - k.angTo;
-  if (free > .9 && Math.hypot(k.xTo - sheet.x, k.yTo - sheet.y) < .55 && Math.abs(off) < .75) k.angTo += off * .14;
+  if (free > .9 && k.gone && Math.hypot(k.xTo - sheet.x, k.yTo - sheet.y) < .55 && Math.abs(off) < .75) k.angTo += off * .14;
   tether(k);
 }
 function tether(k) {
@@ -1448,8 +1467,8 @@ canvas.addEventListener('pointermove', e => {
   if (grip && fingers.size === 1) {
     if (travel > 6) {
       if (grip.k) {
-        if (!grip.k.awayTo) { if (inside(grip.k)) return; grip.k.awayTo = 1; label(); }
-        grip.k.top = turns++;
+        if (!grip.k.awayTo) { if (inside(grip.k)) return; loosen(grip.k); }
+        grip.k.top = turns++; grip.k.below = false;
       }
       pull(e);
     }
@@ -1465,7 +1484,7 @@ canvas.addEventListener('pointermove', e => {
   wake();
 });
 canvas.addEventListener('pointerleave', () => table.on ? table.drag || point(null) : book?.sheet && feel(null));
-const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) { canvas.classList.remove('held'); if (grip?.k && travel > 6 && grip.k.awayTo) { tether(grip.k); if (fits(grip.k)) tuckIn(grip.k); } grip = table.drag = null; wake(); } };
+const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) { canvas.classList.remove('held'); if (grip?.k && travel > 6 && grip.k.awayTo) { tether(grip.k); if (grip.k.gone && fits(grip.k)) tuckIn(grip.k); } grip = table.drag = null; wake(); } };
 canvas.addEventListener('pointercancel', e => { tapped = null; release(e); if (table.on) point(null); });
 canvas.addEventListener('pointerup', e => {
   if (tapped) { const b = tapped; tapped = null; if (textAt(e) === b) b.click(); return; }
@@ -1475,11 +1494,11 @@ canvas.addEventListener('pointerup', e => {
   if (!table.on && book.sheet && e.pointerType !== 'mouse') feel(null);
   if (!lone || travel > 6) return;
   if (!table.on && book.sheet) { 
-    // 點一下：塞著的抽出來放到旁邊；放在旁邊的照片、信封紙放大看，再點一次回來
+    // 點一下：塞著的從切口鬆開、留在原位，之後由手拖著走；放在旁邊的照片、信封紙放大看，再點一次回來
     if (zoomed) return setZoom(false);
     const u = under(e);
-    if (u?.k && !u.k.awayTo) inside(u.k) || takeOut(u.k, true);
-    else if (u?.item) { sheet.focus = u.item; setZoom(true); }
+    if (u?.k && !u.k.awayTo) inside(u.k) || loosen(u.k);
+    else if (u?.item && !(u.k?.awayTo && u.k.meets && !u.k.below)) { sheet.focus = u.item; setZoom(true); }
     return;
   }
   if (!table.on && single()) {  // 手機放大時一次一頁：點右半邊往後，左半邊往前
