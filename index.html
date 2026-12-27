@@ -31,14 +31,20 @@ footer{padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 #hint{flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
 /* ?white：配合個人網站的白底版本 */
 .white{color-scheme:light;--bg:#fff;--ink:rgb(0 0 0 / .75);--soft:rgb(0 0 0 / .6);--paper:none;--dark:var(--ink);font-size:14px;font-family:"Inter","Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
-.white nav button[aria-pressed=true]{color:#f00;text-decoration:none}
+.white nav button.over,.white nav button[aria-pressed=true]{color:#f00;text-decoration:none}
 @media(hover:hover){.white button:not(:disabled):hover{color:#f00}}
 .white nav button{font-size:13px}.white footer button,.white #where{font-size:12px}.white #hint{font-size:11px}
 .white button:focus-visible,.white canvas:focus-visible{outline-color:#f00}
 .white canvas{filter:drop-shadow(0 14px 16px rgb(40 30 20 / .3)) drop-shadow(0 0 1px rgb(40 30 20 / .35))}
+canvas{animation:in .35s ease-out}canvas.again{animation-name:in2}
+@keyframes in{from{opacity:0}}@keyframes in2{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){canvas{animation:none}}
+/* 桌面：所有書攤在桌上 */
+.table footer>:not(#hint){display:none}.table canvas{cursor:default}.table canvas.over{cursor:pointer}
+.white.table canvas{filter:drop-shadow(0 0 1px rgb(40 30 20 / .3))}
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
 @media(max-width:600px){header{padding:12px 16px 8px}nav button{min-height:32px}footer{padding:0 8px 12px}.turn{padding:0 4px;white-space:nowrap}
-footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next{grid-column:span 2}#zoom,#reset{grid-column:span 3}#hint{grid-column:1/-1}}
+footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next{grid-column:span 2}#zoom,#reset,#all{grid-column:span 2}#hint{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -55,7 +61,8 @@ footer{display:grid;grid-template-columns:repeat(6,1fr);gap:0}#prev,#where,#next
   <button class="turn" id="next">next page</button>
   <button id="zoom" aria-pressed="false">zoom</button>
   <button id="reset">reset</button>
-  <p id="hint">drag to turn the book, tap a page to flip it</p>
+  <button id="all">all books</button>
+  <p id="hint"></p>
 </footer>
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
@@ -125,6 +132,8 @@ function makeLeaf(i) {
 }
 
 function openBook(b) {
+  const fromTable = table.on;
+  setTable(false);
   loadId++;
   for (const l of leaves) {
     for (const m of [l.front, l.back]) { body.remove(m); if (m.material.map !== blank) m.material.map.dispose(); m.material.dispose(); }
@@ -136,6 +145,7 @@ function openBook(b) {
   canvas.setAttribute('aria-label', `${b.en}, ${b.year}. 3D book you can rotate and flip through`);
   for (const n of $('list').children) n.setAttribute('aria-pressed', n.dataset.id === b.id);
   $('msg').textContent = '';
+  if (fromTable) target = 1;  // 從桌上拿起來的書，直接翻到書名頁
   dress();
   label();
 }
@@ -201,7 +211,128 @@ function shape() {
   return open;
 }
 
+// 桌面：每本書是一疊紙，最上面一張印著書名頁，指到時會掀起來
+const T = .07, LIFT = 12;
+const table = {on:false, group:new THREE.Group(), books:[], over:null, yaw:0, pitch:0, yawTo:0, pitchTo:0};
+scene.add(table.group);
+function strips(across) {
+  const c = document.createElement('canvas'), n = 64;
+  c.width = across ? n : 1; c.height = across ? 1 : n;
+  const g = c.getContext('2d');
+  for (let i = 0; i < n; i++) { g.fillStyle = i % 5 === 0 ? '#c9c6c1' : i % 5 === 3 ? '#e9e7e3' : '#fbfaf7'; across ? g.fillRect(i, 0, 1, 1) : g.fillRect(0, i, 1, 1); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+function buildTable() {
+  const paper = o => new THREE.MeshStandardMaterial({color:PAPER, roughness:.95, ...o});
+  const plain = paper(), edge = t => paper({map:t, emissive:'#ffffff', emissiveMap:t, emissiveIntensity:.3}), sideX = edge(strips(true)), sideY = edge(strips(false));
+  // 桌面只接影子，底色還是網站的白
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({opacity:.2}));
+  floor.receiveShadow = true;
+  table.group.add(floor);
+  // 貼著書邊的一圈柔影
+  const c = document.createElement('canvas'); c.width = 180; c.height = 270;
+  const g = c.getContext('2d');
+  g.shadowColor = 'rgb(40 30 20 / .55)'; g.shadowBlur = 26; g.shadowOffsetX = 1000;
+  g.fillRect(40 - 1000, 40, 100, 190);
+  const soft = new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false});
+  const turnZ = [.07, -.05, .035, -.08], up = [.05, -.07, .06, -.03];
+  BOOKS.forEach((b, i) => {
+    const g = new THREE.Group();
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.8, H * 270 / 190), soft);
+    glow.position.set(.02, -.03, .002);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(W, H, T), [sideX, plain, sideY, sideY, plain, plain]);
+    block.position.z = T / 2;
+    const geo = new THREE.PlaneGeometry(W, H, LIFT, 1);
+    const mat = paper({side:THREE.DoubleSide, shadowSide:THREE.DoubleSide, map:blank});
+    const top = new THREE.Mesh(geo, mat);
+    for (const m of [block, top]) { m.castShadow = m.receiveShadow = true; m.userData.book = b; }
+    top.frustumCulled = false;
+    g.add(glow, block, top);
+    g.rotation.z = turnZ[i % 4]; g.userData.up = up[i % 4];
+    table.group.add(g);
+    table.books.push({b, g, geo, lift:-1, solid:[block, top]});
+    loader.load(`books/${b.id}/01.webp`, t => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      mat.map = t; wake();
+    });
+  });
+}
+function curl(k, lift) {
+  const pos = k.geo.attributes.position, nor = k.geo.attributes.normal;
+  let x = -W / 2, z = T + .003;
+  for (let i = 0; i <= LIFT; i++) {
+    const a = lift * Math.pow(i / LIFT, .8);
+    if (i) { x += Math.cos(a) * W / LIFT; z += Math.sin(a) * W / LIFT; }
+    for (const row of [0, 1]) {
+      const v = row * (LIFT + 1) + i;
+      pos.setXYZ(v, x, row ? -H / 2 : H / 2, z);
+      nor.setXYZ(v, -Math.sin(a), 0, Math.cos(a));
+    }
+  }
+  pos.needsUpdate = nor.needsUpdate = true;
+  k.geo.boundingSphere = null;
+}
+function setTable(on) {
+  if (on === table.on && book) return;
+  table.on = on; point(null);
+  table.group.visible = on; turner.visible = !on;
+  document.body.classList.toggle('table', on);
+  canvas.classList.toggle('again');
+  const s = on ? 4 : 1.5;
+  Object.assign(sun.shadow.camera, {left:-s, right:s, top:s, bottom:-s});
+  sun.shadow.camera.updateProjectionMatrix();
+  $('hint').textContent = on ? 'tap a book to open it' : 'drag to turn the book, tap a page to flip it';
+}
+function openTable() {
+  $('msg').textContent = '';
+  setTable(true);
+  canvas.setAttribute('aria-label', 'A table with all the books. Choose one from the list to open it');
+  for (const n of $('list').children) n.setAttribute('aria-pressed', false);
+}
+function point(b) {
+  if (table.over === b) return;
+  table.over = b;
+  canvas.classList.toggle('over', !!b);
+  for (const n of $('list').children) n.classList.toggle('over', n.dataset.id === b?.id);
+  wake();
+}
+const corner = new THREE.Vector3();
+function frameTable(dt) {
+  let moving = false;
+  const ease = calm ? 1 : 1 - Math.exp(-dt * 8);
+  const go = (a, b) => { const v = lerp(a, b, ease); if (Math.abs(v - b) < .0006) return b; moving = true; return v; };
+  // 寬畫面排一列，窄畫面排兩欄
+  const n = table.books.length, cols = camera.aspect > 1.3 ? Math.min(n, 4) : 2, rows = Math.ceil(n / cols);
+  table.books.forEach((k, i) => {
+    const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols);
+    k.g.position.set((i % cols - (inRow - 1) / 2) * 1.4, ((rows - 1) / 2 - row) * 1.95 + k.g.userData.up, 0);
+    const lift = go(Math.max(k.lift, .05), k.b === table.over ? .5 : .05);
+    if (lift !== k.lift) curl(k, k.lift = lift);
+  });
+  table.yaw = go(table.yaw, table.yawTo); table.pitch = go(table.pitch, table.pitchTo);
+  // 相機從桌子前方斜斜往下看，退到所有書都進畫面
+  const tilt = .62 + table.pitch, x = (cols - 1) * .7 + .53, y = (rows - 1) * .975 + .84;
+  let near = 1, far = 30;
+  for (let i = 0; i < 22; i++) {
+    const d = (near + far) / 2;
+    camera.position.set(Math.sin(table.yaw) * Math.cos(tilt) * d, -Math.sin(tilt) * d, Math.cos(table.yaw) * Math.cos(tilt) * d);
+    camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+    let fits = true;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      corner.set(sx * x, sy * y, T).project(camera);
+      if (Math.abs(corner.x) > .97 || Math.abs(corner.y) > .92 || corner.z > 1) fits = false;
+    }
+    if (fits) far = d; else near = d;
+  }
+  sun.intensity = 2;
+  renderer.render(scene, camera);
+  return moving;
+}
+
 function frame(dt) {
+  if (table.on) return frameTable(dt);
   let moving = false;
   const step = calm ? 1 : dt / .85;
   leaves.forEach((l, i) => {
@@ -219,6 +350,7 @@ function frame(dt) {
   const tan = Math.tan(camera.fov * Math.PI / 360);
   const tall = (single() && camera.aspect < .75 ? 0 : H * (zoomed ? 1.05 : 1.36)) / pinch;
   const d = Math.max(tall / 2 / tan, viewW / 2 / tan / camera.aspect);
+  sun.intensity = lerp(1.95, 1.5, clamp(Math.hypot(yaw, pitch) / .4, 0, 1));  // 正對時補光，紙才不會偏灰
   camera.position.set(focusX, 0, d + .1);
   camera.lookAt(focusX, 0, 0);
   renderer.render(scene, camera);
@@ -234,6 +366,7 @@ function tick(now) {
 function wake() { if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(tick); } }
 
 function label() {
+  if (table.on) return;
   const N = leaves.length, end = target === N;
   const l = target * 2 - 4, r = target * 2 - 3;
   const spread = target === 1 ? 'title page' : target === N - 1 ? 'colophon' : l < 1 ? `P${r}` : `P${l}.${r}`;
@@ -262,14 +395,21 @@ $('prev').onclick = () => turn(-1);
 $('next').onclick = () => turn(1);
 $('zoom').onclick = () => setZoom(!zoomed);
 $('reset').onclick = face;
+$('all').onclick = () => { location.hash = 'all'; };
 addEventListener('keydown', e => {
+  if (table.on) return;
   if (e.key === 'ArrowRight') turn(1);
   else if (e.key === 'ArrowLeft') turn(-1);
-  else if (e.key === 'Escape' && zoomed) setZoom(false);
+  else if (e.key === 'Escape') zoomed ? setZoom(false) : $('all').click();
 });
 
 const ray = new THREE.Raycaster(), fingers = new Map();
 let travel = 0, gap = 0;
+function pick(e) {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
+  return ray.intersectObjects(table.on ? table.books.flatMap(k => k.solid) : body.children)[0]?.object;
+}
 canvas.addEventListener('pointerdown', e => {
   if (!fingers.size) travel = 0;
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -279,11 +419,13 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   const was = fingers.get(e.pointerId);
-  if (!was) return;
+  if (!was) { if (table.on && e.pointerType === 'mouse') point(pick(e)?.userData.book || null); return; }
   const dx = e.clientX - was[0], dy = e.clientY - was[1];
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   travel += Math.hypot(dx, dy);
-  if (fingers.size === 2) {
+  if (table.on) {
+    if (travel > 6) { table.yawTo = clamp(table.yawTo - dx * .003, -.45, .45); table.pitchTo = clamp(table.pitchTo + dy * .003, -.35, .3); }
+  } else if (fingers.size === 2) {
     const [a, b] = [...fingers.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]);
     if (gap) pinch = clamp(pinch * g / gap, .7, 3);
     gap = g; travel = 99;
@@ -294,16 +436,17 @@ canvas.addEventListener('pointermove', e => {
   }
   wake();
 });
+canvas.addEventListener('pointerleave', () => table.on && point(null));
 const release = e => { fingers.delete(e.pointerId); gap = 0; if (!fingers.size) canvas.classList.remove('held'); };
 canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('pointerup', e => {
   const single = fingers.size === 1 && fingers.has(e.pointerId);
   release(e);
   if (!single || travel > 6) return;
-  const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera);
-  const hit = ray.intersectObjects(body.children)[0];
-  if (hit) turn(hit.object.userData.leaf < target ? -1 : 1);
+  const hit = pick(e);
+  if (!hit) return;
+  if (table.on) location.hash = hit.userData.book.id;
+  else turn(hit.userData.leaf < target ? -1 : 1);
 });
 
 new ResizeObserver(() => {
@@ -318,7 +461,8 @@ new ResizeObserver(() => {
 
 $('list').innerHTML = BOOKS.map(b => `<button data-id="${b.id}">${b.en}<small>${b.year}</small></button>`).join('');
 $('list').onclick = e => { const b = BOOKS.find(b => b.id === e.target.closest('button')?.dataset.id); if (b) location.hash = b.id; };
-const route = () => openBook(BOOKS.find(b => b.id === location.hash.slice(1)) || BOOKS[0]);
+buildTable();
+const route = () => { const b = BOOKS.find(b => b.id === location.hash.slice(1)); b ? openBook(b) : openTable(); };
 addEventListener('hashchange', () => { route(); wake(); });
 route();
 requestAnimationFrame(tick);
