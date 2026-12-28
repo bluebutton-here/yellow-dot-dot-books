@@ -1343,7 +1343,7 @@ function goDay(n) {
   }
   label(); wake();
 }
-function indoors() { const on = !!(book.wall && wall) && !table.on; document.body.classList.toggle('wall', on); document.body.classList.toggle('night', on && wall.night); }
+function indoors() { const on = !!(book?.wall && wall) && !table.on; document.body.classList.toggle('wall', on); document.body.classList.toggle('night', on && wall.night); }
 function night(on) { wall.night = on; document.body.classList.toggle('night', on); label(); wake(); }
 function nextMonth() {
   const o = wall, last = o.b.wall - 1;
