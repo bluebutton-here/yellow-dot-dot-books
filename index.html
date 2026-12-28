@@ -29,24 +29,21 @@ canvas.held{cursor:grabbing}
 #msg:empty{display:none}
 footer{padding:0 16px 40px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;align-items:center}
 #where{min-width:7.5em;text-align:center;font-variant-numeric:tabular-nums}
-#month,#back,#lamp,#about{display:none}.wall :is(#month,#back,#lamp){display:block}#month[hidden]{display:none!important}#back:disabled{opacity:.35;cursor:default}.wall footer{padding-top:20px;padding-bottom:24px}.wall.front #about{display:block}
+#month,#back,#lamp,#about{display:none}.wall :is(#month,#back,#lamp){display:block}#month[hidden]{display:none!important}#back:disabled{opacity:.35;cursor:default}.wall footer{padding-top:20px;padding-bottom:24px}.told #about{display:block}
 #about{flex-basis:100%;grid-column:1/-1;text-align:center;font-size:11px;line-height:1.5;margin:0;white-space:pre-line}
-@media(min-width:900px){#about{position:absolute;left:20px;bottom:24px;max-width:262px;text-align:left}.embed #about{left:16px}}
+@media(min-width:900px){#about{position:absolute;left:20px;bottom:24px;max-width:290px;text-align:left}.embed #about{left:16px}}
 .wall:not(.front) canvas{-webkit-mask-image:linear-gradient(#000 calc(100% - var(--foot) - 14px),transparent calc(100% - var(--foot)));mask-image:linear-gradient(#000 calc(100% - var(--foot) - 14px),transparent calc(100% - var(--foot)))}
-#hint{text-wrap:balance;flex-basis:100%;text-align:center;font-size:14px;color:var(--soft);margin:0}
-/* 日曆掛的那面牆：白天是背光的白色水泥漆，日光慢慢移動；晚上是兩顆紅色嵌燈（畫在 #lamps） */
-#wall{position:fixed;inset:0;z-index:-1;display:none;background:linear-gradient(98deg,#dbdad7,#d2d1cf 40%,#c5c4c4 78%,#bab9ba)}
-#wall::after{content:"";position:absolute;inset:0}
-#lamps{opacity:0;transition:opacity .8s;animation:none;cursor:default;-webkit-mask-image:none!important;mask-image:none!important}.night #lamps{opacity:1}
-#day{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;display:none;mix-blend-mode:soft-light;transition:opacity .8s}.wall #day{display:block}.night #day{opacity:0}
-#day::before,#day::after{content:"";position:absolute}
-#day::before{width:75%;height:150%;left:-20%;top:-25%;background:radial-gradient(closest-side,rgb(255 250 238 / .95),rgb(255 250 238 / 0));animation:sun 38s ease-in-out infinite alternate}
-#day::after{inset:0;background:rgb(40 44 54 / .5);animation:cloud 23s ease-in-out infinite}
-@keyframes sun{from{transform:translate(0,-6%)}to{transform:translate(78%,12%)}}
-@keyframes cloud{0%,100%{opacity:.05}30%{opacity:.5}55%{opacity:.12}78%{opacity:.42}}
-#wall::after{content:"";position:absolute;inset:0}
-#wall::before{background:radial-gradient(120% 110% at 22% 0,#92050f,#770414 38%,#5c0210 70%,#43010b);opacity:0;transition:opacity .8s}
-#wall::after{opacity:.09;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23a)'/%3E%3C/svg%3E")}
+/* 日曆掛的房間：三面牆照鏡頭的角度擺（walls()）。白天照展場的照片：背光、偏冷的白牆，太陽落在地磚上，反彈一點暖光到牆上（#day）；晚上是天花板嵌燈的紅光（#lamps） */
+#wall{position:fixed;inset:0;z-index:-1;display:none;overflow:hidden;background:#c3c1bd}
+#wall div{position:absolute;left:0;top:0;height:1248px;transform-origin:0 0;isolation:isolate;overflow:hidden}
+#wall div::after{content:"";position:absolute;inset:0;opacity:.08;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23a)'/%3E%3C/svg%3E") 0 0/170px}
+#front{width:1920px;background:linear-gradient(90deg,rgb(40 44 52 / .2) 2.5%,transparent 14%,rgb(40 44 50 / .1) 34%,transparent 52%,rgb(244 247 252 / .1) 62.9%),radial-gradient(14% 13% at 55% 63%,rgb(206 190 170 / .28),transparent),linear-gradient(177deg,#b9babc 36%,#b8babd 48%,#b2b3b4 56%,#a7a6a3 64%)}
+#left,#right{width:1536px}#left{background:linear-gradient(270deg,#9d9fa2,#a9abae 20%,#b0b1b3 60%)}#right{background:linear-gradient(90deg,#b9bcc0,#bfc2c6 14%,#c6c8cb 60%)}
+#wall canvas{position:absolute;inset:auto;z-index:auto;left:432px;width:1056px;top:294px;height:660px;animation:none;-webkit-mask-image:none!important;mask-image:none!important}
+#day{mix-blend-mode:color-dodge;transition:opacity .8s}.night #day{opacity:0}
+#wall #lamps{left:0;top:0;width:1920px;height:1248px}
+#lamps,#wall div::before{opacity:0;transition:opacity .8s}.night #lamps,.night #wall div::before{opacity:1}
+#left::before,#right::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#470109,#3d0108 30%,#2c0106)}#left::before{background:#38010a}
 .wall #wall{display:block}
 /* ?white：配合個人網站的白底版本 */
 .white{color-scheme:light;--bg:#fff;--ink:rgb(0 0 0 / .75);--soft:rgb(0 0 0 / .6);--paper:none;--dark:var(--ink);font-size:14px;font-family:"Inter","Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
@@ -55,27 +52,26 @@ footer{padding:0 16px 40px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 .white.wall canvas{filter:none}.white.wall{background:none;--ink:rgb(0 0 0 / .86);--soft:rgb(0 0 0 / .74)}.white.wall nav button[aria-pressed=true],.white.wall button:not(:disabled):hover{color:#a3000f}
 .white.wall.night{--ink:rgb(255 205 205 / .92);--soft:rgb(255 190 190 / .78)}.white.wall.night nav button[aria-pressed=true],.white.wall.night button:not(:disabled):hover{color:#fff}
 .white.wall footer,.white.wall nav{transition:color .8s}
-.white nav button,.white nav span{font-size:11px}.white footer button,.white #where{font-size:12px}.white #hint{font-size:11px}
+.white nav button,.white nav span{font-size:11px}.white footer button,.white #where{font-size:12px}
 .white button:focus-visible,.white canvas:focus-visible{outline-color:#f00}
 canvas{animation:in .35s ease-out}canvas.again{animation-name:in2}
 @keyframes in{from{opacity:0}}@keyframes in2{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){canvas{animation:none}}
 /* 桌面：所有書攤在桌上 */
-.table footer>:not(#hint){display:none!important}.table canvas{cursor:default}.table canvas.over{cursor:pointer}
+.table footer>*{display:none!important}.table canvas{cursor:default}.table canvas.over{cursor:pointer}
 .white canvas{filter:drop-shadow(0 0 .6px rgb(70 60 48 / .34))}  /* 只是一條髮絲般的紙邊，不是光暈 */
 .embed header{display:none}.embed{grid-template-rows:minmax(0,1fr) auto}
 @media(max-width:600px){header{padding:12px 16px 24px}nav{flex-direction:column;gap:6px}nav button{min-height:24px}footer{padding:0 8px 30px}
-footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.wall footer{grid-template-columns:repeat(3,1fr)}#where{min-width:0}#hint{grid-column:1/-1}}
+footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.wall footer{grid-template-columns:repeat(3,1fr)}#where{min-width:0}}
 </style>
 </head>
 <body>
-<div id="wall"><canvas id="lamps"></canvas></div>
+<div id="wall"><div id="front"><canvas id="day" width="384" height="240"></canvas><canvas id="lamps" width="960" height="624"></canvas></div><div id="left"></div><div id="right"></div></div>
 <header>
   <nav id="list" aria-label="choose a book"></nav>
 </header>
 <main>
   <canvas id="stage" tabindex="0" role="img" aria-label="3D book you can rotate and flip through"></canvas>
-  <div id="day"></div>
   <div id="msg">opening the book…</div>
 </main>
 <footer>
@@ -86,7 +82,6 @@ footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.wall footer{grid-
   <button id="month" hidden>start over</button>
   <button id="lamp">red light</button>
   <p id="about"></p>
-  <p id="hint"></p>
 </footer>
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
@@ -99,6 +94,7 @@ const BOOKS = [
   // 膠裝：牛皮紙封面另有圖檔（cf/cb/cs/ci），trace 是描圖紙（verso：印在背面的那幾張），
   // fly 彩色扉頁（厚色紙）、folds 三折頁：前兩折就是左右頁，第三折從右頁翻出來；其餘（攝影也是）都是同一種灰紙
   {id:'mit', paid:true, name:'MADE IN TAIWAN', en:'MADE IN TAIWAN, Cindy Cheng I-Hsin', year:2026, pages:150, w:1.05, h:2.45, glue:true,
+    about:['Made in Taiwan, Cindy Cheng I‑Hsin', 'Artist Book, Portfolio', '2026, Design by Blue Button & Cindy Cheng I‑Hsin', '154p, 10.5×24.5cm'],
     trace:[3,4,5,7,8,9,10,11,12,13,16,17,18,19,21,22,23,26], verso:[4,8,10,16,21,26], folds:[58,61],
     fly:{30:'#3c4a4c', 33:'#5f464b', 56:'#4c6691', 59:'#a17ca6', 62:'#9c956f'}},
   {id:'wp', puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
@@ -144,10 +140,10 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const SHADE = 768, shade = new THREE.WebGLRenderTarget(SHADE, SHADE, {depthBuffer:false});
 const cast = new THREE.ShaderMaterial({
   depthTest:false, depthWrite:false, blending:THREE.NoBlending,
-  uniforms:{map:{value:null}, to:{value:new THREE.Matrix4()}, back:{value:new THREE.Matrix4()}, plane:{value:new THREE.Vector4()}, from:{value:new THREE.Vector3()}, span:{value:4}},
+  uniforms:{map:{value:null}, to:{value:new THREE.Matrix4()}, back:{value:new THREE.Matrix4()}, plane:{value:new THREE.Vector4()}, from:{value:new THREE.Vector3()}, span:{value:4}, soft:{value:1}},
   vertexShader:'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader:`precision highp sampler2DShadow;
-    varying vec2 at; uniform sampler2DShadow map; uniform mat4 to, back; uniform vec4 plane; uniform vec3 from; uniform float span;
+    varying vec2 at; uniform sampler2DShadow map; uniform mat4 to, back; uniform vec4 plane; uniform vec3 from; uniform float span, soft;
     vec2 disk(int i, float n, float turn) { float r = sqrt((float(i) + .5) / n), a = float(i) * 2.39996323 + turn; return vec2(cos(a), sin(a)) * r; }
     float deep(vec3 p) { vec4 q = to * vec4(p, 1.); return min(q.z / q.w, .9999); }  // 超出燈光範圍的桌面不算影子
     void main() {
@@ -158,13 +154,13 @@ const cast = new THREE.ShaderMaterial({
       vec4 up = vec4(deep(p - ray * .08), deep(p - ray * .2), deep(p - ray * .45), deep(p - ray * .9));
       float hit = 0., high = 0.;  // 擋光的東西離桌面多高
       for (int i = 0; i < 10; i ++) {
-        vec2 o = at + disk(i, 10., turn) * .16 / span;
+        vec2 o = at + disk(i, 10., turn) * .16 * soft / span;
         hit += 1. - texture(map, vec3(o, z));
         high += dot(vec4(1.) - vec4(texture(map, vec3(o, up.x)), texture(map, vec3(o, up.y)), texture(map, vec3(o, up.z)), texture(map, vec3(o, up.w))), vec4(.08, .12, .25, .45));
       }
       if (hit < .001) { gl_FragColor = vec4(0.); return; }
       high /= hit;
-      float r = (.016 + min(high, .9) * .105) / span, dark = 0.;
+      float r = (.016 + min(high, .9) * .105 * soft) / span, dark = 0.;
       for (int i = 0; i < 24; i ++) dark += 1. - texture(map, vec3(at + disk(i, 24., turn) * r, z));
       gl_FragColor = vec4(dark / 24. * mix(1., .5, smoothstep(.04, .8, high)));
     }`});
@@ -224,7 +220,7 @@ function lampFor(far) {
   lamp(far, deep ? 1.72 * Math.pow(f / .93, .5) / f : Math.min(2.9, 1.1 / f), beam);
   sky.intensity = deep ? 1.62 : 2.24;
 }
-function daylight() { sky.color.set('#ffffff'); sky.groundColor.set('#e2e3e5'); sun.color.set('#ffffff'); sky.intensity = 2.24; sun.shadow.normalBias = .035; sun.shadow.radius = 8; }
+function daylight() { cast.uniforms.soft.value = 1; sky.color.set('#ffffff'); sky.groundColor.set('#e2e3e5'); sun.color.set('#ffffff'); sky.intensity = 2.24; sun.shadow.normalBias = .035; sun.shadow.radius = 8; }
 function lamp(far, power, way = null) {  // far：燈離桌面幾倍遠
   if (way) sun.position.copy(way).multiplyScalar(far * LAMP.length()); else sun.position.copy(LAMP).multiplyScalar(far);
   sun.angle = far > 2 ? .24 : .2;
@@ -1163,14 +1159,14 @@ function frameSheet(dt) {
 
 // 《日曆》：掛牆日曆，紅繩把一疊紙吊在「萬事如意」的牌子下面。
 // 一頁頁由下往上掀，在紅繩那裡撕開，往下掉出畫面就不見了
-const CW = 2.5, CH = 3.6, CROWS = 30, PLY = .0005;  // 36 × 25 cm，一張約 0.05 mm
+const CW = 2.5, CH = 3.6, CROWS = 30, CCOLS = 10, PLY = .0005;  // 36 × 25 cm，一張約 0.05 mm
 const BOARD = {w:2.44, h:.85, y:2.05}, TOPS = 1.125;  // 牌子、整疊紙的上緣（中心是整件的正中間）
-const HOLE = {x:.63, y:.085}, STORY = [.785, .2, .965, .425];  // 小故事那一格在頁面的哪裡（從左上角量），zoom 時換成清楚三倍的圖
+const HANG = .085, HOLE = {x:.63, y:.085}, STORY = [.785, .2, .965, .425];  // 小故事那一格在頁面的哪裡（從左上角量），zoom 時換成清楚三倍的圖
 const KEEP = 9, RIP = .3;  // 一次撕很多天時最多飛幾張、掀到哪裡撕開
 const MOZAO = '#fbf8f0';  // 模造紙：偏白，帶一點點米色，沒有塗佈，近看有很細的紙漿
-const NAIL = 2.62, OFF = .035;
-// 光照展場：白天不開燈，白牆背光，窗戶在同一面牆的左邊；晚上是天花板上兩顆小小的紅色嵌燈
-const WINDOW = new THREE.Vector3(-2.7, 1.7, 4.2).normalize(), CEILING = new THREE.Vector3(-2.4, 4.6, 2.9).normalize(), NIGHT = new THREE.Color().setRGB(1, .006, .034), DAY = new THREE.Color('#ffffff');
+const NAIL = 2.62, OFF = .012, CARD = .042;
+// 光照展場：白天不開燈，白牆背光，窗戶在同一面牆的左邊；晚上是天花板的圓形嵌燈，紅光從日曆左上方下來
+const WINDOW = new THREE.Vector3(-1.9, 1.7, 4.6).normalize(), CEILING = new THREE.Vector3(-2.1, 3.1, 4.).normalize(), NIGHT = new THREE.Color().setRGB(1, .006, .034), DAY = new THREE.Color('#ffffff');
 const pageNo = n => String(n + 1).padStart(3, '0');
 function dayOf(b, n) {  // 第 n 張是哪一天。原稿從 2023.8.27 到 2024.8.26，沒有 5.20
   if (!n) return 'cover';
@@ -1190,96 +1186,202 @@ function studio() {  // 牌子和金字反射的東西：左上一扇窗、右�
   glow = make.fromEquirectangular(t).texture; make.dispose(); t.dispose();
   return glow;
 }
-function gilt(img) {  // 從牌子的圖分出金字：浮起來多少、哪裡是金的
-  const w = 980, h = Math.round(w * img.height / img.width), draw = blur => { const c = document.createElement('canvas'), g = c.getContext('2d', {willReadFrequently:true}); c.width = w; c.height = h; return [c, g]; };
-  const [a, ga] = draw(), [b, gb] = draw(), [c, gc] = draw();
+// 從牌子的圖分出金字：浮起來多少、哪裡是金的。再把它放舊，像在倉庫裡擺了很多年沒用過：
+// 紅色曬褪、偏褐，角落和字縫積灰，金漆氧化發暗，上緣一層灰、幾道細細的刮痕，但沒有破
+function gilt(img) {
+  const w = 1470, h = Math.round(w * img.height / img.width), draw = () => { const c = document.createElement('canvas'), g = c.getContext('2d', {willReadFrequently:true}); c.width = w; c.height = h; return [c, g]; };
+  const [a, ga] = draw(), [b, gb] = draw(), [c, gc] = draw(), [d, gd] = draw(), [e, ge] = draw(), [f, gf] = draw();
   ga.drawImage(img, 0, 0, w, h);
-  const px = ga.getImageData(0, 0, w, h), gold = new ImageData(w, h);
-  for (let i = 0; i < px.data.length; i += 4) {
-    const m = clamp((px.data[i + 1] - 70) / 50, 0, 1), v = m * 255;
-    gold.data.set([v, v, v, 255], i);
-    px.data.set([0, lerp(120, 82, m), v * .8, 255], i);  // 綠：粗糙度，藍：金屬
+  const px = ga.getImageData(0, 0, w, h), gold = new ImageData(w, h), old = new ImageData(w, h);
+  for (let i = 0; i < px.data.length; i += 4) { const m = clamp((px.data[i + 1] - 70) / 50, 0, 1) * 255; gold.data.set([m, m, m, 255], i); }
+  gb.putImageData(gold, 0, 0);
+  // 壓凸：字從紙板背面頂起來，邊緣是圓的
+  gf.filter = 'blur(7px)'; gf.drawImage(b, 0, 0); gf.globalAlpha = .55; gf.filter = 'blur(2.5px)'; gf.drawImage(b, 0, 0);
+  const high = gf.getImageData(0, 0, w, h).data;
+  // 裱在外面那層紅紙：長長短短的紙纖維
+  ge.fillStyle = '#808080'; ge.fillRect(0, 0, w, h); ge.lineCap = 'round';
+  let seed = 7; const any = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 15000; i++) {
+    const x = any() * w, y = any() * h, t = (any() - .5) * 2.4 + (any() < .25 ? 1.5 : 0), l = 4 + any() ** 2 * 26, v = any() < .5 ? 255 : 0;
+    ge.strokeStyle = `rgba(${v},${v},${v},${.05 + .17 * any()})`; ge.lineWidth = .6 + any() * 1.1; ge.beginPath(); ge.moveTo(x, y); ge.quadraticCurveTo(x + Math.cos(t) * l / 2 + (any() - .5) * 6, y + Math.sin(t) * l / 2 + (any() - .5) * 6, x + Math.cos(t) * l, y + Math.sin(t) * l); ge.stroke();
   }
-  gb.putImageData(gold, 0, 0); gc.putImageData(px, 0, 0);
-  ga.filter = 'blur(5px)'; ga.drawImage(b, 0, 0); ga.globalAlpha = .4; ga.filter = 'blur(1.5px)'; ga.drawImage(b, 0, 0);
-  return [a, c].map(c => { const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; });
+  const hair = ge.getImageData(0, 0, w, h).data, R = .13 / 2.44 * 2.87;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+    const u = x / w * 2.87, v = y / h, m = gold.data[i] / 255, up = high[i] / 255, fibre = (hair[i] - 128) / 128;
+    const big = cloudy(u * 1.6 + 3, v * 1.9 + 8), mid = cloudy(u * 7 + 31, v * 8 + 2), fine = speck(u * 160, v * 170);
+    // 離紙板邊緣多遠：上面兩個角是圓的
+    const side = Math.min(u, 2.87 - u), qx = Math.max(0, R - side), qy = Math.max(0, R - v), rim = Math.min(side, v, 1 - v, qx && qy ? R - Math.hypot(qx, qy) : 9);
+    const pale = smooth(clamp((big - .34) / .36, 0, 1)), dust = Math.exp(-Math.max(0, v) / .13) * (.3 + .6 * mid);
+    // 邊角磨到露出裡面的灰紙板
+    const bare = clamp((.004 + .11 * Math.max(0, mid - .52) + .02 * Math.max(0, fine - .62) + (side < .16 && (v < .16 || v > .88) ? .026 * mid : 0) - rim) / .008, 0, 1);
+    const film = clamp(dust * .26 + .1 * (1 - pale) * mid, 0, .32), grime = Math.exp(-Math.max(0, rim) / .05) * (.3 + .5 * mid) * .42;
+    // 金箔很薄，字的邊緣和高起來的地方先磨掉，露出底下的紅紙
+    const edge = m * (1 - smooth(clamp((up - .52) / .26, 0, 1))), rub = cloudy(u * 9 + 7, v * 9 + 61, 3) * .62 + cloudy(u * 34 + 3, v * 34 + 9, 2) * .28 + fine * .16 + fibre * .16;
+    const foil = m * (1 - clamp((rub + edge * .2 - .625) / .05, 0, 1)), dull = smooth(clamp((cloudy(u * 5 + 90, v * 6 + 14, 3) - .4) / .3, 0, 1));
+    const base = [lerp(132, 160, pale), lerp(27, 53, pale), lerp(27, 43, pale)], leaf = [lerp(214, 158, dull), lerp(166, 116, dull), lerp(88, 58, dull)], pulp = [150, 136, 116], ash = [168, 152, 132];
+    const tone = (1 + fibre * (foil > .5 ? .05 : .34) + (fine - .5) * .1) * (1 - grime) * (1 - .2 * (m - foil));
+    for (let k = 0; k < 3; k++) old.data[i + k] = lerp(lerp(lerp(base[k], leaf[k], foil), pulp[k], bare), ash[k], film * (1 - .5 * foil)) * tone;
+    old.data[i + 3] = 255;
+    px.data.set([0, lerp(255, lerp(92, 138, dull), foil), foil * (1 - bare) * 225, 255], i);  // 綠：粗糙度，藍：金屬。紙完全不反光，只有金箔會
+    const lump = clamp(up * 150 + 40 + fibre * 20 * (1 - .6 * foil) + (mid - .5) * 14 + foil * 5 - bare * 16, 0, 255); gold.data.set([lump, lump, lump, 255], i);
+  }
+  gd.putImageData(old, 0, 0); gc.putImageData(px, 0, 0);
+  for (let i = 0; i < 24; i++) {  // 搬動時留下的細刮痕和灰點
+    const x = dice[i * 3] * w, y = dice[i * 3 + 1] * h, l = 12 + dice[i * 3 + 2] * 70, a = (dice[i + 900] - .5) * .9;
+    gd.strokeStyle = i % 3 ? 'rgba(200,150,130,.2)' : 'rgba(40,18,16,.16)'; gd.lineWidth = .7 + dice[i + 700]; gd.beginPath(); gd.moveTo(x, y); gd.quadraticCurveTo(x + l / 2, y + a * l * .6, x + l, y + a * l); gd.stroke();
+  }
+  for (let i = 0; i < 130; i++) { gd.fillStyle = i % 2 ? 'rgba(50,30,24,.26)' : 'rgba(196,178,156,.24)'; gd.beginPath(); gd.arc(dice[1000 + i] * w, dice[1400 + i] * h, .6 + dice[1800 + i] ** 3 * 2.6, 0, 7); gd.fill(); }
+  // 穿繩子的洞：打孔的邊緣翻出一點灰紙板
+  for (const s of [-1, 1]) { const x = (s * HOLE.x / BOARD.w + .5) * w, y = (1 - HANG / BOARD.h) * h, r = .03 / BOARD.w * w; gd.fillStyle = '#8f7c69'; gd.beginPath(); gd.ellipse(x, y, r * 1.22, r * 1.16, 0, 0, 7); gd.fill(); gd.fillStyle = '#1d1210'; gd.beginPath(); gd.arc(x, y, r, 0, 7); gd.fill(); }
+  gb.putImageData(gold, 0, 0);
+  return [d, b, c, f].map((c, i) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 8; if (!i) t.colorSpace = THREE.SRGBColorSpace; return t; });
 }
 function plaque() {
-  const {w, h} = BOARD, R = .13, LIP = .06, side = 60, ys = [];
-  for (let i = 0; i <= 36; i++) { const t = i / 36; ys.push(-h / 2 + h * (t - Math.sin(t * Math.PI * 2) / Math.PI / 2 * .55)); }
-  const at = [], uv = [], ix = [], row = side + 3;
+  const {w, h} = BOARD, R = .13, LIP = .06, side = 200, ys = [];
+  for (let i = 0; i <= 80; i++) ys.push(-h / 2 + h * i / 80);
+  const at = [], uv = [], ix = [], row = side + 1, rim = [];
   const deep = (x, y) => {
-    const u = Math.abs(x) * 2 / w, v = clamp((y + h / 2 - LIP) / (h - LIP), 0, 1) * 2 - 1, edge = Math.min(1, (1 - u) / .05), top = Math.min(1, (1 - v) / .12);
-    const soft = q => Math.sqrt(1 - (1 - clamp(q, 0, 1)) ** 2), rim = .045 * soft(edge) * (y > 0 ? soft(top) : 1);
-    return .012 + rim + .13 * (1 - Math.abs(v) ** 2.2) * (1 - u ** 7);
+    const u = Math.min(1, Math.abs(x) * 2 / w), v = clamp((y + h / 2 - LIP * 2.4) / (h - LIP * 3.4), 0, 1) * 2 - 1, q = clamp((1 - u - .035) / .11, 0, 1);
+    return CARD + .062 * smooth(q) * (1 - Math.abs(v) ** 2.6);
   };
   for (const y of ys) {
     const q = Math.max(0, y - (h / 2 - R)), half = w / 2 - (R - Math.sqrt(Math.max(0, R * R - q * q)));
-    for (let c = -1; c <= side + 1; c++) {  // 左右各多一欄，折回牆面，看起來有厚度
+    for (let c = 0; c <= side; c++) {
       const t = clamp(c, 0, side) / side, e = t * 2 - 1, x = half * Math.sign(e) * (1 - (1 - Math.abs(e)) ** 1.25);
-      at.push(x, y, c < 0 || c > side ? 0 : deep(x / half * w / 2, y)); uv.push(x / w + .5, y / h + .5);
+      at.push(x, y, deep(x / half * w / 2, y)); uv.push(x / w + .5, y / h + .5);
     }
   }
   const many = ys.length;
   for (let j = 0; j < many - 1; j++) for (let c = 0; c < row - 1; c++) { const a = j * row + c; ix.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); }
-  for (const j of [0, many - 1]) {  // 上下緣折回去
-    const base = at.length / 3, dir = j ? 1 : 0;
-    for (let c = 0; c < row; c++) for (const back of [0, 1]) { const v = (j * row + c) * 3; at.push(at[v], at[v + 1], back ? 0 : at[v + 2]); uv.push(uv[v / 3 * 2], uv[v / 3 * 2 + 1]); }
-    for (let c = 0; c < row - 1; c++) { const a = base + c * 2; dir ? ix.push(a, a + 2, a + 1, a + 2, a + 3, a + 1) : ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-  }
+  // 切邊繞一圈，另外一塊材質
+  for (let c = 0; c < row; c++) rim.push(c);
+  for (let j = 1; j < many; j++) rim.push(j * row + row - 1);
+  for (let c = row - 2; c >= 0; c--) rim.push((many - 1) * row + c);
+  for (let j = many - 2; j >= 0; j--) rim.push(j * row);
+  const cutAt = [], cutUv = [], cutIx = []; let far = 0;
+  rim.forEach((v, i) => {
+    const [x, y, z] = at.slice(v * 3, v * 3 + 3), p = rim[Math.max(0, i - 1)] * 3; far += Math.hypot(x - at[p], y - at[p + 1]);
+    cutAt.push(x, y, z, x, y, 0); cutUv.push(far * 2, 1, far * 2, 0); if (i) { const a = i * 2 - 2; cutIx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  });
+  const edge = new THREE.BufferGeometry();
+  edge.setAttribute('position', new THREE.Float32BufferAttribute(cutAt, 3)); edge.setAttribute('uv', new THREE.Float32BufferAttribute(cutUv, 2)); edge.setIndex(cutIx); edge.computeVertexNormals();
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix); geo.computeVertexNormals();
-  return geo;
+  return [geo, edge];
 }
+function layers() {  // 紙板的斷面：灰色的紙漿一層一層壓在一起，最外面是紅色的裱紙
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 32;
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 512; x++) { const v = (cloudy(x / 26, y / 2.2, 3) - .5) * 60 + (speck(x * .9, y * 1.7) - .5) * 26 - (y % 8 === 7 ? 26 : 0), skin = y < 2.4 + cloudy(x / 9, 3, 2) * 1.6; g.fillStyle = skin ? `rgb(${128 + v * .4},${34 + v * .2},${32 + v * .2})` : `rgb(${152 + v},${137 + v},${116 + v})`; g.fillRect(x, y, 1, 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+const LIT = {x:-2.9, y:4.3, z:1.6};  // 窗戶上方天花板的圓形嵌燈，離牆很近
 function makeWall(b) {
   const g = new THREE.Group(), hung = new THREE.Group(), paper = o => new THREE.MeshStandardMaterial({color:MOZAO, roughness:1, ...o});
-  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; hung.add(m); return m; };
-  g.add(hung); hung.position.y = NAIL;  // 整件掛在釘子上，撕的時候會輕輕晃
-  // 牌子：壓出弧度的紅色塑膠板，中間鼓、四邊收進去，上面兩個角是圓的，下緣有一道平的收邊；金字是浮起來的
-  const red = new THREE.MeshPhysicalMaterial({color:'#ffffff', map:blank, roughness:.46, clearcoat:.45, clearcoatRoughness:.22, envMap:studio(), envMapIntensity:.75});
-  add(plaque(), red).position.set(0, BOARD.y - NAIL, OFF);
-  loader.load(`books/${b.id}/plaque.webp`, t => {
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const [relief, shine] = gilt(t.image);
-    Object.assign(red, {map:t, bumpMap:relief, bumpScale:5, metalnessMap:shine, roughnessMap:shine, metalness:1, roughness:1}); red.needsUpdate = true; wake();
+  const add = (geo, mat) => { for (const m of [mat].flat()) if (!m.isLit) { m.isLit = true; sunlit(m); } const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; hung.add(m); return m; };
+  g.add(hung); hung.position.y = NAIL;  // 釘在牆上，整疊很重，撕的時候不會晃
+  // 牌子：外面裱紅紙的厚紙板，壓得微微鼓起來，上面兩個角是圓的；字從背面壓凸，再燙金。紙是霧面的，只有金箔會亮
+  const red = new THREE.MeshStandardMaterial({color:'#ffffff', map:blank, roughness:1, envMap:studio(), envMapIntensity:.5}), [face, edge] = plaque();
+  add(face, red).position.set(0, BOARD.y - NAIL, OFF);
+  add(edge, new THREE.MeshStandardMaterial({map:layers(), roughness:1, side:THREE.DoubleSide})).position.set(0, BOARD.y - NAIL, OFF);
+  loader.load(`books/${b.id}/board.webp`, t => {
+    const [worn, relief, gloss, raised] = gilt(t.image); t.dispose();
+    Object.assign(red, {map:worn, bumpMap:relief, bumpScale:3.4, displacementMap:raised, displacementScale:.03, metalnessMap:gloss, roughnessMap:gloss, metalness:1, roughness:1}); red.needsUpdate = true; wake();
   });
   // 釘子和小吊環
-  const steel = new THREE.MeshStandardMaterial({color:'#b9b4a8', roughness:.5, metalness:.3});
-  add(new THREE.TorusGeometry(.05, .011, 8, 24), steel).position.set(0, -.075, OFF + .1);
+  const steel = new THREE.MeshStandardMaterial({color:'#7d6f60', roughness:.75, metalness:.35}), brass = new THREE.MeshStandardMaterial({color:'#86704a', roughness:.62, metalness:.5, envMap:studio(), envMapIntensity:.5});
   const nail = add(new THREE.CylinderGeometry(.016, .016, .2, 12), steel), head = add(new THREE.CylinderGeometry(.034, .034, .014, 18), steel);
   nail.rotation.x = head.rotation.x = Math.PI / 2; nail.position.z = .1; head.position.z = .2;
+  // 吊環掛在釘子上，穿過夾在牌子上緣的小銅片
+  add(new THREE.TorusGeometry(.062, .01, 10, 32), brass).position.set(0, -.036, OFF + .07);
+  const clip = new THREE.Shape(); clip.moveTo(-.05, 0); clip.lineTo(.05, 0); clip.lineTo(.05, .12); clip.quadraticCurveTo(.05, .165, 0, .165); clip.quadraticCurveTo(-.05, .165, -.05, .12); clip.closePath();
+  clip.holes.push(new THREE.Path().absarc(0, .125, .018, 0, Math.PI * 2, true));
+  const tab = add(new THREE.ExtrudeGeometry(clip, {depth:.012, bevelEnabled:true, bevelSize:.003, bevelThickness:.003, bevelSegments:2, curveSegments:10}), brass); tab.position.set(0, -.235, OFF + .066); tab.rotation.x = -.06;
+  const rivet = add(new THREE.SphereGeometry(.014, 14, 10), brass); rivet.scale.z = .5; rivet.position.set(0, -.195, OFF + .082);
   // 牆的顏色在網頁底色（#wall），這裡只接影子
-  const lamp = new THREE.PointLight('#ff0000', 0, 0, 2); lamp.position.set(2.7, 5.4, 2.6); lamp.visible = false; g.add(lamp);  // 晚上右邊那顆嵌燈，左邊那顆是 sun
+  const lamp = new THREE.PointLight('#ff0000', 0, 0, 2); lamp.position.set(LIT.x, LIT.y, LIT.z); lamp.visible = false; g.add(lamp);  // 晚上那顆嵌燈，在日曆左上方；影子由 sun 投
   const shadow = ground(20); shadow.renderOrder = -1000; g.add(shadow);
+  // 貼著牆的地方，光進不去，暗得比較深：牌子和整疊紙背後各一圈，往外很快淡掉
+  const nook = (w, h, y) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w + 2.4, h + 2.4), new THREE.ShaderMaterial({transparent:true, depthWrite:false, uniforms:{dark:{value:.4}, reach:{value:1}, tone:shadow.material.uniforms.tone},
+      vertexShader:'varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader:`uniform float dark, reach; uniform vec3 tone; varying vec2 at; void main() {
+        vec2 q = abs(at + vec2(-.02, .05) * reach) - vec2(${(w / 2 - .02).toFixed(3)}, ${(h / 2 - .02).toFixed(3)}); float d = max(length(max(q, 0.)) + min(max(q.x, q.y), 0.), 0.) / reach;
+        float a = .72 * exp(-d / .04) + .3 * exp(-d / .14) + .08 * exp(-d / .45); a *= 1. - smoothstep(.75, 1.15, d * reach);
+        gl_FragColor = vec4(tone, a * dark); }`}));
+    m.position.set(0, y - NAIL, .003); m.renderOrder = -999; hung.add(m); return m;
+  };
+  const nooks = [nook(BOARD.w, BOARD.h, BOARD.y), nook(CW, CH, TOPS - CH / 2)];
   // 整疊紙：越撕越薄；最底下鬆鬆的，上面的紙縮進去一點點
-  const edgeOf = across => paper({map:strips(across)});
+  const edgeOf = across => paper({map:strips(across), color:'#e9ddc4'});
   const [ex, ey] = [edgeOf(true), edgeOf(false)];
   const pack = add(new THREE.BoxGeometry(CW, CH, 1), [ex, ex, ey, ey, paper(), paper()]);
-  const cord = new THREE.MeshStandardMaterial({color:'#c0142a', roughness:.8}), cords = [0, 1, 2, 3].map(() => add(new THREE.BufferGeometry(), cord));
-  const o = {b, g, hung, sway:0, push:0, shadow, red, dusk:0, night:false, pack, cords, lamp, n:0, sheets:new Map(), tall:0, over:false, lift:.035, pan:[0, 0], thick:() => (b.wall - o.n) * PLY};
+  const cord = new THREE.MeshStandardMaterial({color:'#a34a42', map:chalky(), roughness:.88}), cords = [0, 1, 2, 3].map(() => add(new THREE.BufferGeometry(), cord));
+  // 日曆紙上的洞：看進去是暗的
+  const holes = [-1, 1].map(s => { const m = add(new THREE.CircleGeometry(.031, 20), new THREE.MeshBasicMaterial({color:'#2a211c'})); m.castShadow = m.receiveShadow = false; m.position.set(s * HOLE.x, TOPS - HOLE.y - NAIL, 0); return m; });
+  const o = {b, g, hung, ragged:new Set(), shadow, nooks, red, dusk:0, night:false, pack, cords, holes, lamp, n:0, sheets:new Map(), tall:0, over:false, lift:.035, pan:[0, 0], thick:() => (b.wall - o.n) * PLY};
   return o;
 }
 function thin(o, depth) {  // 剩多厚
   if (Math.abs(depth - o.tall) < 1e-5) return;
   o.tall = depth;
   o.pack.scale.z = depth; o.pack.position.set(0, TOPS - CH / 2 - NAIL, OFF + depth / 2);
-  o.cords.forEach((m, i) => {
-    const x = (i % 2 ? 1 : -1) * HOLE.x, w = i > 1 ? 1 : -1, top = BOARD.y - BOARD.h / 2 + .05, low = TOPS - HOLE.y;
-    const line = new THREE.CatmullRomCurve3([[x, top, .04], [x + .012 * w, top - .02, .085], [x + .02 * w, top - .16, .075], [x - .016 * w, (top + low) / 2, depth * .6 + .06], [x + .016 * w, low + .12, depth + .05], [x, low + .02, depth + .03], [x, low, depth - .02]].map(([x, y, z]) => new THREE.Vector3(x, y - NAIL, z + OFF)));
-    m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(line, 40, .0115, 7);
-    m.frustumCulled = false;
-  });
+  for (const m of o.holes) m.position.z = OFF + depth + .0006;
+  // 一條霧面塑膠繩：從牌子的洞穿出來，往下穿過日曆的洞，從背後繞回去，自己扣進小扣頭變成一個環。兩邊扣的位置、鬆緊都不一樣
+  const from = BOARD.y - BOARD.h / 2 + HANG - NAIL, low = TOPS - HOLE.y - NAIL, front = OFF + depth, board = OFF + CARD, gap = from - low, set = (m, geo) => { m.geometry.dispose(); m.geometry = geo; m.frustumCulled = false; };
+  for (const [i, L] of LOOPS.entries()) {
+    const x = (i ? 1 : -1) * HOLE.x, P = (a, b, z) => new THREE.Vector3(x + a, low + gap * b, z), mix = t => lerp(front, board, t);
+    const loop = new THREE.CatmullRomCurve3([P(0, 1, .02), P(L.a[0] * .2, 1.012, board + .012), P(L.a[0], .9, board + .034), P(L.a[1], .66, mix(.66) + .03), P(L.a[2], .4, mix(.4) + .034), P(L.a[3], .16, front + .034), P(L.a[3] * .3, .02, front + .02), P(0, -.004, front - .012), P(L.b[0] * .3, .03, .02), P(L.b[0], .22, .022), P(L.b[1], .5, .026), P(L.b[2], .8, .024)], true, 'centripetal');
+    set(o.cords[i], new THREE.TubeGeometry(loop, 120, .0108, 8, true));
+    // 扣頭：一小截扁圓的套管，繩尾從裡面穿出來一點
+    const t = L.at, p = loop.getPoint(t), v = loop.getTangent(t), head = new THREE.CapsuleGeometry(.023, .052, 6, 14); head.scale(1, 1, .8);
+    head.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v)); head.translate(p.x, p.y, p.z + .004);
+    const tail = new THREE.CatmullRomCurve3([p, p.clone().addScaledVector(v, .045).add(new THREE.Vector3(L.tail[0] * .4, 0, .012)), p.clone().addScaledVector(v, .045 + L.tail[1]).add(new THREE.Vector3(L.tail[0], 0, .02))]);
+    set(o.cords[i + 2], join(head, new THREE.TubeGeometry(tail, 12, .0098, 8)));
+  }
+}
+const LOOPS = [
+  {a:[-.02, -.05, -.056, -.026], b:[.03, .05, .036], at:.37, tail:[-.032, .05]},
+  {a:[.014, .034, .02, -.012], b:[-.034, -.064, -.04], at:.27, tail:[.034, .075]},
+];
+function join(...all) {
+  const g = new THREE.BufferGeometry(), ix = []; let n = 0;
+  for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, new THREE.Float32BufferAttribute(all.flatMap(q => [...q.attributes[a].array]), a === 'uv' ? 2 : 3));
+  for (const q of all) { for (const i of q.index.array) ix.push(i + n); n += q.attributes.position.count; }
+  g.setIndex(ix); return g;
+}
+function chalky() {  // 放久的塑膠：顏色退得不均勻，沾了一點灰
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 16;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 256; x++) { const v = 206 + (cloudy(x / 22, y / 5, 3) - .5) * 110 + (speck(x, y) - .5) * 22; g.fillStyle = `rgb(${v},${v * .985},${v * .96})`; g.fillRect(x, y, 1, 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+// 揉過的紙：一條條長短不一的折痕。紅、綠：表面往哪邊斜，藍：折線
+const creases = {value:null};
+function crumple() {
+  const w = 500, h = 720, c = document.createElement('canvas'), g = c.getContext('2d'), px = g.createImageData(w, h), all = []; c.width = w; c.height = h;
+  for (let i = 0; i < 26; i++) { const a = dice[i + 200] * Math.PI; all.push([dice[i + 300] * 2.5, dice[i + 400] * 3.6, Math.cos(a), Math.sin(a), .25 + 1.1 * dice[i + 500] ** 2, (dice[i + 600] - .5) * (i < 9 ? 1.5 : .9), .05 + .16 * dice[i + 650]]); }
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+    const u = x / 200 + (cloudy(x / 60, y / 60, 2) - .5) * .12, v = y / 200 + (cloudy(x / 60 + 9, y / 60 + 5, 2) - .5) * .12; let gx = 0, gy = 0, line = 0;
+    for (const [cx, cy, dx, dy, long, amp, wide] of all) {
+      const p = u - cx, q = v - cy, along = (p * dx + q * dy) / long; if (Math.abs(along) > 1.6) continue;
+      const off = q * dx - p * dy, near = Math.exp(-along * along * 1.6), f = near * amp * Math.exp(-Math.abs(off) / wide) * Math.sign(off); gx -= f * dy; gy += f * dx; line = Math.max(line, near * Math.abs(amp) * 1.5 * Math.exp(-Math.abs(off) / .007));
+    }
+    px.data[i] = 128 + clamp(gx, -1, 1) * 120; px.data[i + 1] = 128 + clamp(gy, -1, 1) * 120; px.data[i + 2] = clamp(line, 0, 1) * 255; px.data[i + 3] = 255;
+  }
+  g.putImageData(px, 0, 0); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
 function tearSheet(o, n) {  // 一張紙：正面印刷，背面隱約透出來；兩個繩孔，撕下來後孔往上裂開
-  const geo = new THREE.PlaneGeometry(CW, CH, 1, CROWS), torn = {value:0}, story = {value:null}, clear = {value:0};
+  const geo = new THREE.PlaneGeometry(CW, CH, CCOLS, CROWS), torn = {value:0}, story = {value:null}, clear = {value:0}, ragged = {value:o.ragged.has(n) ? 1 : 0};
   const make = side => {
     const m = new THREE.MeshStandardMaterial({color:MOZAO, roughness:1, map:blank, bumpMap:pulpy, bumpScale:.35, side, shadowSide:THREE.DoubleSide});
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, {torn, story, clear, pulp:{value:pulpy}});
+      Object.assign(sh.uniforms, {torn, story, clear, ragged, creases, pulp:{value:pulpy}});
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vPage;\nvoid main() { vPage = uv;');
-      sh.fragmentShader = 'uniform float torn, clear; uniform sampler2D story, pulp; varying vec2 vPage;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      sh.fragmentShader = 'uniform float torn, clear, ragged; uniform sampler2D story, pulp, creases; varying vec2 vPage;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         vec2 at = vec2((vPage.x - .5) * ${CW.toFixed(2)}, (1. - vPage.y) * ${CH.toFixed(2)});
         vec2 hole = vec2(abs(at.x) - ${HOLE.x.toFixed(3)}, at.y - ${HOLE.y.toFixed(3)});
+        // 撕過的：上緣有一點參差
+        vec3 rough = texture2D(pulp, vec2(at.x * .9, ${(n * .173 % 1).toFixed(3)})).rgb;
+        if (ragged > .5 && at.y < .006 + .09 * max(0., rough.r - .42)) discard;
         if (length(hole) < .03) discard;
         if (torn > .5 && hole.y < 0. && abs(hole.x + .012 * sin(at.y * 90.)) < .012 + .2 * max(0., .03 - at.y)) discard;
         vec4 ink = texture2D(map, vMapUv);
@@ -1287,15 +1389,26 @@ function tearSheet(o, n) {  // 一張紙：正面印刷，背面隱約透出來�
         if (clear > .5 && box.x > 0. && box.x < 1. && box.y > 0. && box.y < 1.) ink = texture2D(story, vec2(box.x, 1. - box.y));
         diffuseColor.rgb *= ${side === THREE.BackSide ? 'mix(vec3(1.), ink.rgb, .08)' : 'ink.rgb'};
         float fibre = texture2D(pulp, at * .62 + ${(n % 7 * .13).toFixed(2)}).r + texture2D(pulp, at * 1.9).r - 1.;
-        diffuseColor.rgb *= 1. + fibre * vec3(.05, .055, .07);`);
+        diffuseColor.rgb *= 1. + fibre * vec3(.05, .055, .07);
+        // 放久了：四邊和角落慢慢變黃，紙面深淺不太一樣，偶爾幾個很淡的斑
+        vec2 off = vec2(${(n * .37 % 1).toFixed(2)}, ${(n * .61 % 1).toFixed(2)}); float edge = min(min(at.x + ${(CW / 2).toFixed(2)}, ${(CW / 2).toFixed(2)} - at.x), min(at.y, ${CH.toFixed(2)} - at.y));
+        float blot = texture2D(pulp, at * .11 + off).r - .5, age = .5 * exp(-edge / .07) + .34 * exp(-edge / .3) * (1. + 2.5 * blot) + .13 + .9 * blot;
+        float fox = smoothstep(.66, .8, texture2D(pulp, at * .3 + off.yx).r) * .5;
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.93, .855, .70), clamp(age + fox, 0., 1.));
+        if (ragged > .5) {  // 在地上待過又攤平：幾道淡淡的摺痕，舊一點、髒一點點
+          vec3 bump = texture2D(creases, vec2(at.x / ${CW.toFixed(2)} + .5, at.y / ${CH.toFixed(2)}) * ${n % 2 ? 'vec2(-1., 1.)' : 'vec2(1., -1.)'} + vec2(${n % 2 ? '1., 0.' : '0., 1.'})).rgb;
+          float slope = dot(bump.rg - .5, vec2(${n % 2 ? '1.1, 1.' : '-1.1, -1.'})), dirt = smoothstep(.56, .8, texture2D(pulp, at * .19 + off).r + .25 * texture2D(pulp, at * 1.3).r);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .84 + .07, bump.b * .6);
+          diffuseColor.rgb *= (1. + .62 * slope) * mix(vec3(1.), vec3(.80, .72, .60), .3 * dirt + .22);
+        }`);
     };
-    m.customProgramCacheKey = () => 'tear' + side + n % 7;
-    return m;
+    m.customProgramCacheKey = () => 'tear' + side + n;
+    return sunlit(m);
   };
   const front = new THREE.Mesh(geo, make(THREE.FrontSide)), back = new THREE.Mesh(geo, make(THREE.BackSide)), g = new THREE.Group();
   for (const m of [front, back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.sheet = n; g.add(m); }
   o.g.add(g);
-  const k = {n, g, geo, front, back, torn, story, clear, p:0, path:null, peel:.004, wait:0, gone:false};
+  const k = {n, puff:ragged.value, g, geo, front, back, torn, story, clear, ragged, p:0, path:null, peel:.004, wait:0, gone:false};
   ink(k, `books/${o.b.id}/${pageNo(n)}.webp`, t => { front.material.map = back.material.map = t; });
   o.sheets.set(n, k);
   return k;
@@ -1318,39 +1431,42 @@ const tilted = new THREE.Quaternion(), half = new THREE.Vector3(), AX = new THRE
 // 還有壓力中心偏向前緣帶來的翻轉。算到掉出畫面為止，每格存：往下、往前、傾斜、彎曲、過了幾秒
 function glide(n, bend, deep) {
   const a = ((n * 37) % 11) / 11, b = ((n * 53) % 17) / 17, h = 1 / 240, path = [];
-  let y = 0, z = 0, vy = 0, vz = 1.2, tip = bend / 2.3, spin = 1.5 + 1.5 * a;
+  let y = 0, z = 0, vy = 0, vz = 1.6, tip = bend / 2.3, spin = 1.1 + .7 * a;
   for (let i = 0; i < 480 && y > -deep; i++) {
     if (i % 4 === 0) path.push([y, z, tip, bend, i * h]);
     const s = Math.sin(tip), c = Math.cos(tip), along = vz * s - vy * c, face = vz * c + vy * s, v = Math.hypot(vy, vz) + 1e-6;
     const push = -.85 * v * face, an = (-98 * s + push) / 2.6, at = 98 * c - (.09 + .03 * b) * v * along;
     vz += (at * s + an * c) * h; vy += (an * s - at * c) * h; y += vy * h; z += vz * h;
-    spin += (12 / (CH * CH * 2.6) * (.1 + .05 * b) * CH * along / v * push - 1.1 * Math.abs(spin) * spin - 3 * spin) * h; tip += spin * h;
-    bend += (clamp(-.0075 * push, -.9, .9) - bend) * h / .16;  // 紙很軟，被風壓著彎
+    spin += (12 / (CH * CH * 2.6) * (.1 + .05 * b) * CH * along / v * push - 1.1 * Math.abs(spin) * spin - 4.5 * spin) * h; tip += spin * h;
+    bend += (clamp(-.0014 * push, -.1, .1) - bend) * h / .055;  // 一放手就彈平，只剩一點點弧度
   }
   path.push([y, z, tip, bend, path.length * 4 * h]);
   return path;
 }
-const SLOW = 2;  // 畫面裡的日曆比實物小，照實際的秒數會快得看不清楚，放慢一點
+const SLOW = 2.1;  // 畫面裡的日曆比實物小，照實際的秒數會快得看不清楚，放慢一點
 function hang(o, k, most) {  // most：上面那張彎多少，這一張最多就只能彎那麼多
   const {p, n, peel} = k, up = smooth(clamp(p / (RIP * 1.25), 0, 1)), r = clamp((p - RIP) / (1 - RIP), 0, 1), side = n * 7 % 3 ? 1 : -1, odd = ((n * 37) % 11) / 11;
   const pos = k.geo.attributes.position, nor = k.geo.attributes.normal;
   // 還連著時從下面捲起來；撕開以後的姿勢由 glide 算好
-  if (!r) k.path = null; else k.path ??= glide(n, 1.35 * smooth(1 / 1.25), TOPS - CH / 2 - o.low);
+  if (!r) k.path = null; else k.path ??= glide(n, .85 * smooth(1 / 1.25), TOPS - CH / 2 - o.low);
   const at4 = r && k.path[Math.min(k.path.length - 1, r * (k.path.length - 1) | 0)], next = r && k.path[Math.min(k.path.length - 1, (r * (k.path.length - 1) | 0) + 1)];
   const now = r ? at4.map((v, i) => lerp(v, next[i], r * (k.path.length - 1) % 1)) : null;
-  const bend = r ? now[3] : Math.min(most, p > 0 ? 1.35 * up + peel * (1 - up) : peel);
+  const bend = r ? now[3] : Math.min(most, p > 0 ? .85 * up + peel * (1 - up) : peel);
   let y = 0, z = 0;
   for (let i = 0; i <= CROWS; i++) {
     const s = i / CROWS, a = bend * Math.pow(s, 1.3);
     if (i) { const m = bend * Math.pow(s - .5 / CROWS, 1.3); y -= Math.cos(m) * CH / CROWS; z += Math.sin(m) * CH / CROWS; }
-    for (const c of [0, 1]) { pos.setXYZ(i * 2 + c, (c - .5) * CW, y, z); nor.setXYZ(i * 2 + c, 0, Math.sin(a), Math.cos(a)); }
+    for (let c = 0; c <= CCOLS; c++) {
+      const v = i * (CCOLS + 1) + c, u = c / CCOLS, lump = k.puff ? k.puff * (.004 + .035 * cloudy(u * 2.2 + n, s * 3 + n * .7, 2) ** 2 * smooth(Math.min(1, s * 5)) + .05 * Math.max(0, u + s - 1.7) ** 1.5) : 0;
+      pos.setXYZ(v, (u - .5) * CW, y + Math.sin(a) * lump, z + Math.cos(a) * lump); nor.setXYZ(v, 0, Math.sin(a), Math.cos(a));
+    }
   }
   pos.needsUpdate = nor.needsUpdate = true;
-  k.torn.value = r > 0 ? 1 : 0;
+  k.torn.value = r > 0 || k.ragged.value ? 1 : 0;
   const high = OFF + o.tall + .004 - (n - o.n) * .0026, at = k.g.position.set(0, TOPS, high), q = k.g.quaternion.identity();
   if (r) {
-    const [fall, out, tip, , t] = now, way = side * (.25 + .5 * odd);  // 往前滑的方向偏左或偏右一點
-    q.setFromAxisAngle(AY, way * smooth(clamp(t / .5, 0, 1))).multiply(tilted.setFromAxisAngle(axisZ, side * .55 * t * (1 - .4 * t))).multiply(tilted.setFromAxisAngle(AX, -(tip - bend / 2.3)));
+    const [fall, out, tip, , t] = now, way = side * (.12 + .25 * odd);  // 往前滑的方向偏左或偏右一點
+    q.setFromAxisAngle(AY, way * smooth(clamp(t / .5, 0, 1))).multiply(tilted.setFromAxisAngle(axisZ, side * .16 * t)).multiply(tilted.setFromAxisAngle(AX, -(tip - bend / 2.3)));
     // 以紙的中間為準
     const mid = (g, b) => { g.set(0, 0, 0); for (let i = 0, y = 0, z = 0; i < CROWS; i++) { const a = b * Math.pow((i + .5) / CROWS, 1.3); y -= Math.cos(a) * CH / CROWS; z += Math.sin(a) * CH / CROWS; g.y += y / CROWS; g.z += z / CROWS; } return g; };
     at.add(mid(half, k.path[0][3])).sub(mid(half, bend).applyQuaternion(q)); at.x += out * Math.sin(way); at.y += fall; at.z += out * Math.cos(way);
@@ -1359,16 +1475,15 @@ function hang(o, k, most) {  // most：上面那張彎多少，這一張最多�
     let near = 9; for (let i = 0; i < pos.count; i++) near = Math.min(near, spotAt.fromBufferAttribute(pos, i).applyQuaternion(q).z);
     at.z = Math.max(at.z, high - near);
   }
-  const held = 1 - clamp(r * 5, 0, 1);  // 還連著紅繩時，跟著一起晃
-  if (held && o.sway) { at.y -= NAIL; at.applyAxisAngle(axisZ, o.sway * held); at.y += NAIL; q.premultiply(tilted.setFromAxisAngle(axisZ, o.sway * held)); }
   return bend;
 }
 let wall = null;
 function goDay(n) {
-  const o = wall, last = o.b.wall - 1; n = clamp(n, 0, last);
+  const o = wall, last = o.b.wall - 1; n = clamp(n, 0, last); creases.value ??= crumple();
   if (n === o.n) return;
   const was = o.n, first = n > was ? Math.max(was, n - KEEP, 0) : Math.max(0, n - 1);  // 前一張先準備好，往回時才掛得上來
   o.n = n;
+  if (!n) o.ragged.clear(); else for (let i = n; i < was; i++) { o.ragged.add(i); const k = o.sheets.get(i); if (k) k.ragged.value = k.puff = 1; }  // 撕過又掛回來的，看得出來
   for (const k of [...o.sheets.values()]) if (k.n > n + 3) toss(o, k);
   for (let i = first; i <= Math.min(last, n + 3); i++) if (!o.sheets.has(i)) {
     const k = tearSheet(o, i);
@@ -1376,34 +1491,93 @@ function goDay(n) {
   }
   label(); wake();
 }
-function pools() {  // 兩顆嵌燈打在牆上：由上往下兩團光，中間和下面暗下來
-  const c = $('lamps'), W = c.width = Math.ceil(innerWidth / 2), H = c.height = Math.ceil(innerHeight / 2), g = c.getContext('2d'), px = g.createImageData(W, H);
-  const gapX = Math.min(W * .27, H * .52), off = H * .2, top = -H * .13;
-  const shed = (x, y) => { const d2 = x * x + y * y + off * off, d = Math.sqrt(d2); return (y / d) ** 2.6 * off * off * off / (d2 * d); };
-  const most = shed(0, off * .95);
+// 雜訊：每次打開都長得一樣
+const dice = (() => { let q = 7; return Float32Array.from({length:4096}, () => (q = q * 16807 % 2147483647) / 2147483647); })();
+const speck = (x, y) => {
+  const i = Math.floor(x), j = Math.floor(y), u = smooth(x - i), v = smooth(y - j), at = (a, b) => dice[(a & 63) + (b & 63) * 64];
+  return lerp(lerp(at(i, j), at(i + 1, j), u), lerp(at(i, j + 1), at(i + 1, j + 1), u), v);
+};
+const cloudy = (x, y, n = 4) => { let s = 0, w = .5, all = 0; for (let i = 0; i < n; i++) { s += w * speck(x, y); all += w; x = x * 2.03 + 17.3; y = y * 2.03 + 9.1; w /= 2; } return s / all; };
+// 太陽光：落在展場的亮面地磚上，再柔柔反到牆上。沒有硬邊，跟著太陽慢慢移動
+let sunned = 0;
+const stains = [], sunlight = new THREE.CanvasTexture($('day')), toRoom = {value:new THREE.Matrix4()}, sunny = {value:1};
+sunlight.generateMipmaps = false; sunlight.minFilter = THREE.LinearFilter;
+function sunbeam(now) {
+  if (!document.body.classList.contains('wall') || document.body.classList.contains('night')) { sunned = 0; return; }
+  requestAnimationFrame(sunbeam);
+  if (now - sunned < 85) return;
+  sunned = now;
+  const c = $('day'), W = c.width, H = c.height, g = c.getContext('2d'), px = sunbeam.px ??= g.createImageData(W, H), t = now / 1000, k = 1 / 6.9;
+  const soft = (v, a, b, e) => smooth(clamp((v - a) / e + .5, 0, 1)) * smooth(clamp((b - v) / e + .5, 0, 1));
+  const drift = Math.sin(t / 30) * .08, haze = .84 + .16 * Math.sin(t / 11 + .6) * Math.sin(t / 7.3), wave = t * .045;
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-    const e = (shed(x - W / 2 - gapX, y - top) + shed(x - W / 2 + gapX, y - top) * 1.06) / most, v = Math.pow(.045 + .42 * e ** .82, 1 / 2.2), n = Math.random() - .5;
-    px.data[i] = 255 * v + n * 2.4; px.data[i + 1] = 7 * v * v + n; px.data[i + 2] = 34 * v + n * 1.5; px.data[i + 3] = 255;
+    const u = (x / W - .5) * 22 * k, v = (y / H - .5) * 13.75 * k, a = u + v * .5 - drift, b = v - u * .22 + drift * .3;
+    // 地磚反上來的光：右下那塊大一點，左邊一小塊，邊緣都很糊，越往上越淡
+    const where = soft(a, .06, .82, .42) * soft(b, -.3, .62, .6) + .62 * soft(a, -.62, -.2, .34) * soft(b, -.2, .5, .5);
+    const sway = where && cloudy(a * 1.7 + 20 + Math.sin(wave) * .3, b * 2.4 + 11 + wave * .6, 2), lit = where * smooth(clamp((sway - .3) / .4, 0, 1)) * haze;
+    const low = smooth(clamp((v + .25) / .8, 0, 1)) * soft(u, -1.5, 1.5, .5) * soft(v, -1, .93, .3);
+    const stain = stains[i >> 2] ??= (cloudy(u * 2.1 + 5, v * 2.1 + 30, 3) - .5) * .06 * soft(u, -1.5, 1.5, .3) * soft(v, -.93, .93, .2) + .03 * soft(u, -1.5, 1.5, .3) * soft(v, -.93, .93, .2), e = lit * .085 + low * .015;  // 牆自己也不是那麼平均
+    px.data[i] = 255 * (e + stain); px.data[i + 1] = 255 * (e * .86 + stain); px.data[i + 2] = 255 * (e * .62 + stain); px.data[i + 3] = 255;
+  }
+  g.putImageData(px, 0, 0); sunlight.needsUpdate = true; wake();
+}
+// 同一片日光也灑在日曆和牌子上：每一點沿著太陽的方向投到牆上，看那裡亮不亮
+function sunlit(m) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '';
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r); Object.assign(sh.uniforms, {sunlight:{value:sunlight}, toRoom, sunny});
+    sh.vertexShader = 'uniform mat4 toRoom; varying vec3 vRoom;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vRoom = (toRoom * modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = 'uniform sampler2D sunlight; uniform float sunny; varying vec3 vRoom;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 beam = texture2D(sunlight, (vRoom.xy + vRoom.z * vec2(.41, -.37)) / vec2(22., 13.75) + .5).rgb;
+      outgoingLight *= pow(1. / (1. - beam * sunny), vec3(2.2));\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => key + 'sun';
+  return m;
+}
+// 三面牆跟著鏡頭走，照展場的樣子：右邊不遠就是牆角，左邊隔著窗戶還有一大段
+const PX = 48, SIDE = 5.2, sheetOf = {
+  front:new THREE.Matrix4().set(1 / PX, 0, 0, -20,  0, -1 / PX, 0, 13,  0, 0, 1, 0,  0, 0, 0, 1),
+  left:new THREE.Matrix4().set(0, 0, 1, -19,  0, -1 / PX, 0, 13,  -1 / PX, 0, 0, 32,  0, 0, 0, 1),
+  right:new THREE.Matrix4().set(0, 0, 1, SIDE,  0, -1 / PX, 0, 13,  1 / PX, 0, 0, 0,  0, 0, 0, 1),
+}, onScreen = new THREE.Matrix4(), flatten = new THREE.Matrix4(), standing = new THREE.Vector3();
+function walls() {
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  camera.updateMatrixWorld(); turner.updateMatrixWorld();
+  toRoom.value.copy(turner.matrixWorld).invert(); standing.copy(camera.position).applyMatrix4(toRoom.value);
+  onScreen.set(W / 2, 0, 0, W / 2,  0, -H / 2, 0, H / 2,  0, 0, 0, 0,  0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(turner.matrixWorld);
+  for (const id in sheetOf) {
+    const seen = id === 'front' || (id === 'left' ? standing.x > -19 : standing.x < SIDE), el = $(id);
+    el.style.display = seen ? '' : 'none'; if (!seen) continue;
+    if (id === 'right') el.style.opacity = clamp((SIDE - standing.x) / 2.4, 0, 1);  // 鏡頭快要穿過側牆時慢慢淡掉
+    const e = flatten.copy(onScreen).multiply(sheetOf[id]).elements, by = 1 / Math.abs(e[15]);  // 正負號要留著，在鏡頭後面的部分瀏覽器才會切掉
+    el.style.transform = `matrix3d(${Array.from(e, (v, i) => i === 10 ? 1 : i % 4 === 2 ? 0 : +(v * by).toFixed(9)).join()})`;
+  }
+}
+function pools() {  // 紅光只從天花板的圓孔出來：最靠牆的那顆在日曆左上方，光順著牆往下散開；房間裡的下一顆離得遠，只剩淡淡一層；右邊的側牆再反一點回來
+  const c = $('lamps'), W = c.width, H = c.height, g = c.getContext('2d'), px = g.createImageData(W, H), one = W / 40;
+  const shed = (x, y, off, tight) => { const d2 = x * x + y * y + off * off, d = Math.sqrt(d2); return y <= 0 ? 0 : (y / d) ** tight * off * off * off / (d2 * d); };
+  const most = shed(0, LIT.z * .95, LIT.z, 2.4), far = shed(0, 7, 8, 1);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const u = x / one - 20, v = 13 - y / one, near = shed(u - LIT.x, LIT.y - v, LIT.z, 2.4) / most, fill = shed(u - LIT.x, LIT.y + 1.5 - v, 8, 1) / far;
+    const back = Math.exp(-Math.abs(SIDE - u) / 2.2) * Math.exp(-(((v - .5) / 5) ** 2));
+    const e = Math.pow(.022 + .46 * near ** .8 + .034 * fill + .034 * back, 1 / 2.2), n = Math.random() - .5;
+    px.data[i] = 255 * e + n * 2.4; px.data[i + 1] = 7 * e * e + n; px.data[i + 2] = 34 * e + n * 1.5; px.data[i + 3] = 255;
   }
   g.putImageData(px, 0, 0);
 }
-function indoors() { const on = !!(book?.wall && wall) && !table.on; document.body.classList.toggle('wall', on); document.body.classList.toggle('night', on && wall.night); if (on) pools(); }
-function night(on) { wall.night = on; document.body.classList.toggle('night', on); label(); wake(); }
+function indoors() { const on = !!(book?.wall && wall) && !table.on; document.body.classList.toggle('wall', on); document.body.classList.toggle('night', on && wall.night); if (on && !pools.done) { pools.done = true; pools(); } if (on && !wall.night && !sunned) { sunned = 1; requestAnimationFrame(sunbeam); } }
+function night(on) { wall.night = on; indoors(); label(); wake(); }
 function frameWall(dt) {
   let moving = false;
   const o = wall, ease = calm ? 1 : 1 - Math.exp(-dt * 6);
   const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0004) return b; moving = true; return v; };
   o.lift = go(o.lift, o.over ? .2 : .035);
   thin(o, go(o.tall || o.thick(), o.thick()));
-  // 掛著的東西被扯一下，會左右晃幾下再停
-  for (let i = 0; i < 4; i++) { o.push += (-46 * o.sway - 2.6 * o.push) * dt / 4; o.sway += o.push * dt / 4; }
-  if (Math.abs(o.sway) < .0004 && Math.abs(o.push) < .003) o.sway = o.push = 0; else moving = true;
-  o.hung.rotation.z = o.sway;
   let most = 9, clear = true;  // clear：上面沒有別張擋著
   for (const k of [...o.sheets.values()].sort((a, b) => a.n - b.n)) {
     const to = k.n < o.n ? 1 : 0;
     if (k.wait > 0) { k.wait -= dt; moving = true; }
-    else if (k.p !== to) { const was = k.p; k.p = to ? Math.min(1, k.p + (k.p < RIP ? dt / 2.1 : dt * (1 - RIP) / (k.path ? k.path.at(-1)[4] * SLOW : 1))) : Math.max(0, k.p - dt / 1.3); moving = true; if ((was < RIP) !== (k.p < RIP)) o.push += (k.n % 2 ? .13 : -.13) * (to ? 1 : .5); }
+    else if (k.p !== to) { k.p = to ? Math.min(1, k.p + (k.p < RIP ? dt / 1.15 : dt * (1 - RIP) / (k.path ? k.path.at(-1)[4] * SLOW : 1))) : Math.max(0, k.p - dt / 1.3); moving = true; }
     if (k.n < o.n - 1 && k.p === 1) { toss(o, k); continue; }  // 掉出去就不見了
     k.g.visible = k.p < 1 && (k.p > 0 || k.n <= o.n + 1 || k.wait > 0);
     if (zoomed && Math.abs(k.n - o.n) < 3 && k.n && k.n < o.b.wall - 1 && !k.asked) { k.asked = true; ink(k, `books/${o.b.id}/s${pageNo(k.n)}.webp`, t => { k.story.value = t; k.clear.value = 1; }); }
@@ -1412,6 +1586,8 @@ function frameWall(dt) {
     for (const m of [k.front, k.back]) { m.renderOrder = loose ? 1000 - k.n : 0; m.material.depthFunc = loose ? THREE.AlwaysDepth : THREE.LessEqualDepth; }
     // 下一張要等上面那張離開了才會翹起來，正在撕的那張從原本翹著的樣子接下去
     if (k.p === 0) k.peel = clear && k.n === o.n ? go(k.peel, o.lift) : Math.min(k.peel, most, go(k.peel, .004));
+    // 皺皺的那張只有在最上面時才鼓起來，不然會頂到上面那張
+    if (k.p === 0 && k.ragged.value) k.puff = go(k.puff, k.n === o.n && clear ? 1 : 0);
     const bend = hang(o, k, k.p < RIP ? most : 9);
     if (k.g.visible) { if (k.p < RIP + .04) most = Math.max(0, bend - .002); if (k.p < .62) clear = false; }
   }
@@ -1426,18 +1602,20 @@ function frameWall(dt) {
   viewW = go(viewW, box[0] * 2 / pinch); o.high = go(o.high ?? box[1], box[1] / pinch);
   focusX = go(focusX, box[2]); o.eye = go(o.eye ?? 0, box[3]);
   const tan = Math.tan(camera.fov * Math.PI / 360), d = Math.max(o.high / tan, viewW / 2 / tan / camera.aspect);
-  o.lit = true;
+  o.lit = true; cast.uniforms.soft.value = lerp(2.1, 1.7, o.dusk);
   o.low = Math.min(o.eye - d * tan - CH * .8, -6);  // 掉到畫面外多低的地方
   const n = o.dusk = go(o.dusk, o.night ? 1 : 0, calm ? 1 : 1 - Math.exp(-dt * 4)), tone = o.shadow.material.uniforms.tone.value;
   sky.color.copy(DAY).lerp(NIGHT, n); sky.groundColor.set('#d9d8dc').lerp(NIGHT, n); sun.color.set('#fffdf9').lerp(NIGHT, n);
-  sky.intensity = lerp(1.95, .3, n); o.lamp.visible = n > 0; o.lamp.color.copy(NIGHT); o.lamp.intensity = 30 * n; o.red.envMapIntensity = lerp(.62, .02, n); o.red.emissive.setRGB(.045 * n, 0, .002 * n); o.shadow.material.opacity = lerp(.3, .55, n);
-  tone.setRGB(lerp(.11, .12, n), lerp(.1, 0, n), lerp(.12, .015, n));
-  lamp(2.4, lerp(.62, .8, n), up.copy(WINDOW).lerp(CEILING, n).normalize());
+  sky.intensity = lerp(1.72, .34, n); o.lamp.visible = n > 0; o.lamp.color.copy(NIGHT); o.lamp.intensity = 44 * n; o.red.envMapIntensity = lerp(.95, .05, n); o.red.emissive.setRGB(.045 * n, 0, .002 * n); o.shadow.material.opacity = lerp(.34, .55, n);
+  for (const [i, m] of o.nooks.entries()) { m.material.uniforms.dark.value = lerp(.66, .8, n); m.material.uniforms.reach.value = i ? .55 + 2.6 * o.tall : .8; }
+  tone.setRGB(lerp(.13, .12, n), lerp(.115, 0, n), lerp(.125, .015, n));
+  lamp(2.4, lerp(.56, .5, n), up.copy(WINDOW).lerp(CEILING, n).normalize());
   sun.angle = Math.atan(8 / .85 / sun.position.length());
   sun.shadow.normalBias = .02; sun.shadow.radius = 9;
   sun.shadow.camera.near = sun.position.length() - 8; sun.shadow.camera.far = sun.position.length() + 8;
   desk.visible = false;
   camera.position.set(focusX, o.eye, d + .1); camera.lookAt(focusX, o.eye, 0);
+  sunny.value = 1 - n; walls();
   renderer.render(scene, camera);
   return moving;
 }
@@ -1578,7 +1756,7 @@ function curl(k, lift) {
   for (let i = 0; i <= LIFT; i++) for (const row of [0, 1]) uv.setX(row * (LIFT + 1) + i, ease(i / LIFT));
   uv.needsUpdate = true;
 }
-const hint = () => { document.body.classList.toggle('front', table.on || !(book.sheet || book.wall) || !zoomed); document.body.style.setProperty('--foot', document.querySelector('footer').offsetHeight + 'px'); $('hint').textContent = table.on ? 'tap a book to open it, drag to move it around' : book.wall ? zoomed ? 'tap to tear off a day, drag to look around the page' : 'tap the page to tear it off, drag to look around' : book.sheet ? zoomed ? 'drag to turn it, tap to go back' : 'tap a photo to loosen it, drag to move and turn it, drop it on the slits to tuck it in' : book.glue ? 'tap a page to flip it or drag it slowly, drag the empty space to turn the book' : 'drag to turn the book, tap a page to flip it'; };
+const hint = () => { document.body.classList.toggle('front', table.on || !(book.sheet || book.wall) || !zoomed); document.body.classList.toggle('told', !table.on && !!book.about && !zoomed); document.body.style.setProperty('--foot', document.querySelector('footer').offsetHeight + 'px'); };
 function setTable(on) {
   if (on === table.on) return;
   canvas.style.pointerEvents = '';
@@ -2061,7 +2239,7 @@ canvas.addEventListener('pointermove', e => {
     }
   } else if (fingers.size === 2) {
     const [a, b] = [...fingers.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (gap) pinch = clamp(pinch * g / gap, .7, 3);
+    if (gap) pinch = clamp(pinch * g / gap, !table.on && book.wall ? 1 : .7, 3);
     gap = g; travel = 99;
   } else if (travel > 6 && book.sheet) {
     if (zoomed && twirl()) { sheet.turn.yTo += dx * .007; sheet.turn.xTo = clamp(sheet.turn.xTo - dy * .006, -1.45, 1.45); }
@@ -2072,7 +2250,7 @@ canvas.addEventListener('pointermove', e => {
     touched = true;
     yawTo += dx * .007;
     pitchTo = clamp(pitchTo - dy * .006, -1.45, 1.45);
-    if (book.wall) { yawTo = clamp(yawTo, -.75, .75); pitchTo = clamp(pitchTo, -.5, .45); }  // 不會轉到牆的後面
+    if (book.wall) { yawTo = clamp(yawTo, -1.5, 1.5); pitchTo = clamp(pitchTo, -.4, .4); }  // 不會轉到牆的後面
   }
   wake();
 });
@@ -2115,7 +2293,6 @@ const view = on => on ? camera.setViewOffset(stage.clientWidth, stage.clientHeig
 const fit = new ResizeObserver(() => {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h || !stage.clientHeight) return;
-  if (document.body.classList.contains('wall')) pools();
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2.5));
   renderer.setSize(w, h, false);
   camera.aspect = w / stage.clientHeight; view(true);
