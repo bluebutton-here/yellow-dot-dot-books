@@ -37,8 +37,8 @@ footer{padding:0 16px 40px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 #wall{position:fixed;inset:0;z-index:-1;display:none;overflow:hidden;background:#c3c1bd}
 #wall div{position:absolute;left:0;top:0;height:1248px;transform-origin:0 0;isolation:isolate;overflow:hidden}
 #wall div::after{content:"";position:absolute;inset:0;opacity:.08;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23a)'/%3E%3C/svg%3E") 0 0/170px}
-#front{width:1920px;background:linear-gradient(90deg,rgb(40 44 52 / .2) 2.5%,transparent 14%,rgb(40 44 50 / .1) 34%,transparent 52%,rgb(244 247 252 / .1) 62.9%),radial-gradient(14% 13% at 55% 63%,rgb(206 190 170 / .28),transparent),linear-gradient(177deg,#b9babc 36%,#b8babd 48%,#b2b3b4 56%,#a7a6a3 64%)}
-#left,#right{width:1536px}#left{background:linear-gradient(270deg,#9d9fa2,#a9abae 20%,#b0b1b3 60%)}#right{background:linear-gradient(90deg,#b9bcc0,#bfc2c6 14%,#c6c8cb 60%)}
+#front{width:1920px;background:linear-gradient(90deg,rgb(40 44 52 / .2) 2.5%,transparent 14%,rgb(40 44 50 / .1) 34%,transparent 52%,rgb(244 247 252 / .1) 62.9%),radial-gradient(14% 13% at 55% 63%,rgb(206 190 170 / .28),transparent),linear-gradient(177deg,#a1a3a6 36%,#a0a3a7 47%,#999b9d 56%,#8c8b89 65%)}
+#left,#right{width:1536px}#left{background:linear-gradient(270deg,#85878a,#919396 20%,#98999b 60%)}#right{background:linear-gradient(90deg,#a5a8ad,#acafb4 14%,#b3b6ba 60%)}
 #wall canvas{position:absolute;inset:auto;z-index:auto;left:432px;width:1056px;top:294px;height:660px;animation:none;-webkit-mask-image:none!important;mask-image:none!important}
 #day{mix-blend-mode:color-dodge;transition:opacity .8s}.night #day{opacity:0}
 #wall #lamps{left:0;top:0;width:1920px;height:1248px}
@@ -49,7 +49,7 @@ footer{padding:0 16px 40px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 .white{color-scheme:light;--bg:#fff;--ink:rgb(0 0 0 / .75);--soft:rgb(0 0 0 / .6);--paper:none;--dark:var(--ink);font-size:14px;font-family:"Inter","Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .white nav button.over,.white nav button[aria-pressed=true]{color:#f00;text-decoration:none}
 @media(hover:hover){.white button:not(:disabled):hover{color:#f00}}
-.white.wall canvas{filter:none}.white.wall{background:none;--ink:rgb(0 0 0 / .86);--soft:rgb(0 0 0 / .74)}.white.wall nav button[aria-pressed=true],.white.wall button:not(:disabled):hover{color:#a3000f}
+.white.wall canvas{filter:none}.wall nav span{opacity:1}.white.wall{background:none;--ink:rgb(0 0 0 / .86);--soft:rgb(0 0 0 / .74)}.white.wall nav button[aria-pressed=true],.white.wall button:not(:disabled):hover{color:#7d000b}
 .white.wall.night{--ink:rgb(255 205 205 / .92);--soft:rgb(255 190 190 / .78)}.white.wall.night nav button[aria-pressed=true],.white.wall.night button:not(:disabled):hover{color:#fff}
 .white.wall footer,.white.wall nav{transition:color .8s}
 .white nav button,.white nav span{font-size:11px}.white footer button,.white #where{font-size:12px}
@@ -1214,16 +1214,16 @@ function gilt(img) {
     const pale = smooth(clamp((big - .34) / .36, 0, 1)), dust = Math.exp(-Math.max(0, v) / .13) * (.3 + .6 * mid);
     // 邊角磨到露出裡面的灰紙板
     const bare = clamp((.004 + .11 * Math.max(0, mid - .52) + .02 * Math.max(0, fine - .62) + (side < .16 && (v < .16 || v > .88) ? .026 * mid : 0) - rim) / .008, 0, 1);
-    const film = clamp(dust * .26 + .1 * (1 - pale) * mid, 0, .32), grime = Math.exp(-Math.max(0, rim) / .05) * (.3 + .5 * mid) * .42;
+    const film = clamp(dust * .34 + .16 * smooth(clamp((mid - .42) / .3, 0, 1)), 0, .42), grime = Math.exp(-Math.max(0, rim) / .05) * (.3 + .5 * mid) * .42;
     // 金箔很薄，字的邊緣和高起來的地方先磨掉，露出底下的紅紙
     const edge = m * (1 - smooth(clamp((up - .52) / .26, 0, 1))), rub = cloudy(u * 9 + 7, v * 9 + 61, 3) * .62 + cloudy(u * 34 + 3, v * 34 + 9, 2) * .28 + fine * .16 + fibre * .16;
     const foil = m * (1 - clamp((rub + edge * .2 - .625) / .05, 0, 1)), dull = smooth(clamp((cloudy(u * 5 + 90, v * 6 + 14, 3) - .4) / .3, 0, 1));
-    const base = [lerp(132, 160, pale), lerp(27, 53, pale), lerp(27, 43, pale)], leaf = [lerp(214, 158, dull), lerp(166, 116, dull), lerp(88, 58, dull)], pulp = [150, 136, 116], ash = [168, 152, 132];
-    const tone = (1 + fibre * (foil > .5 ? .05 : .34) + (fine - .5) * .1) * (1 - grime) * (1 - .2 * (m - foil));
+    const base = [lerp(124, 158, pale), lerp(35, 74, pale), lerp(32, 58, pale)], leaf = [lerp(182, 134, dull), lerp(142, 100, dull), lerp(82, 56, dull)], pulp = [150, 136, 116], ash = [168, 152, 132];
+    const tone = (1 + fibre * (foil > .5 ? .12 : .5) + (fine - .5) * .1) * (1 - grime) * (1 - .2 * (m - foil));
     for (let k = 0; k < 3; k++) old.data[i + k] = lerp(lerp(lerp(base[k], leaf[k], foil), pulp[k], bare), ash[k], film * (1 - .5 * foil)) * tone;
     old.data[i + 3] = 255;
-    px.data.set([0, lerp(255, lerp(92, 138, dull), foil), foil * (1 - bare) * 225, 255], i);  // 綠：粗糙度，藍：金屬。紙完全不反光，只有金箔會
-    const lump = clamp(up * 150 + 40 + fibre * 20 * (1 - .6 * foil) + (mid - .5) * 14 + foil * 5 - bare * 16, 0, 255); gold.data.set([lump, lump, lump, 255], i);
+    px.data.set([0, lerp(255, lerp(118, 170, dull), foil), foil * (1 - bare) * 190, 255], i);  // 綠：粗糙度，藍：金屬。紙完全不反光，只有金箔會
+    const lump = clamp(up * 120 + 50 + fibre * 34 * (1 - .5 * foil) + (mid - .5) * 14 + foil * 5 - bare * 16, 0, 255); gold.data.set([lump, lump, lump, 255], i);
   }
   gd.putImageData(old, 0, 0); gc.putImageData(px, 0, 0);
   for (let i = 0; i < 24; i++) {  // 搬動時留下的細刮痕和灰點
@@ -1231,6 +1231,9 @@ function gilt(img) {
     gd.strokeStyle = i % 3 ? 'rgba(200,150,130,.2)' : 'rgba(40,18,16,.16)'; gd.lineWidth = .7 + dice[i + 700]; gd.beginPath(); gd.moveTo(x, y); gd.quadraticCurveTo(x + l / 2, y + a * l * .6, x + l, y + a * l); gd.stroke();
   }
   for (let i = 0; i < 130; i++) { gd.fillStyle = i % 2 ? 'rgba(50,30,24,.26)' : 'rgba(196,178,156,.24)'; gd.beginPath(); gd.arc(dice[1000 + i] * w, dice[1400 + i] * h, .6 + dice[1800 + i] ** 3 * 2.6, 0, 7); gd.fill(); }
+  // 潮氣留下的水漬，和右上、左下兩個角折過又壓平的痕跡
+  for (const [x, y, r] of [[.79, .97, .16], [.07, .2, .1]]) { gd.save(); gd.translate(x * w, y * h); gd.scale(1.7, 1); for (const [k, a] of [[1, .13], [.93, .06]]) { gd.beginPath(); for (let q = 0; q <= 60; q++) { const t = q / 60 * Math.PI * 2, l = r * h * k * 2 * (.8 + .4 * cloudy(3 + Math.cos(t) * 1.4 + x * 9, 3 + Math.sin(t) * 1.4, 2)); gd.lineTo(Math.cos(t) * l, Math.sin(t) * l); } gd.fillStyle = `rgba(52,20,16,${a * .5})`; gd.fill(); gd.strokeStyle = `rgba(52,20,16,${a})`; gd.lineWidth = 2; gd.stroke(); } gd.restore(); }
+  for (const [x0, y0, x1, y1] of [[.925, 0, 1, .2], [0, .8, .052, 1]]) for (const [off, c] of [[0, 'rgba(206,168,146,.5)'], [2, 'rgba(48,16,14,.34)']]) { gd.strokeStyle = c; gd.lineWidth = 1.5; gd.beginPath(); gd.moveTo(x0 * w + off, y0 * h); for (let q = 1; q <= 14; q++) gd.lineTo(lerp(x0, x1, q / 14) * w + off + (dice[q + 60] - .5) * 3, lerp(y0, y1, q / 14) * h + (dice[q + 90] - .5) * 3); gd.stroke(); }
   // 穿繩子的洞：打孔的邊緣翻出一點灰紙板
   for (const s of [-1, 1]) { const x = (s * HOLE.x / BOARD.w + .5) * w, y = (1 - HANG / BOARD.h) * h, r = .03 / BOARD.w * w; gd.fillStyle = '#8f7c69'; gd.beginPath(); gd.ellipse(x, y, r * 1.22, r * 1.16, 0, 0, 7); gd.fill(); gd.fillStyle = '#1d1210'; gd.beginPath(); gd.arc(x, y, r, 0, 7); gd.fill(); }
   gb.putImageData(gold, 0, 0);
@@ -1242,7 +1245,7 @@ function plaque() {
   const at = [], uv = [], ix = [], row = side + 1, rim = [];
   const deep = (x, y) => {
     const u = Math.min(1, Math.abs(x) * 2 / w), v = clamp((y + h / 2 - LIP * 2.4) / (h - LIP * 3.4), 0, 1) * 2 - 1, q = clamp((1 - u - .035) / .11, 0, 1);
-    return CARD + .062 * smooth(q) * (1 - Math.abs(v) ** 2.6);
+    return CARD + .026 * smooth(q) * (1 - Math.abs(v) ** 2.6);
   };
   for (const y of ys) {
     const q = Math.max(0, y - (h / 2 - R)), half = w / 2 - (R - Math.sqrt(Math.max(0, R * R - q * q)));
@@ -1285,7 +1288,7 @@ function makeWall(b) {
   add(edge, new THREE.MeshStandardMaterial({map:layers(), roughness:1, side:THREE.DoubleSide})).position.set(0, BOARD.y - NAIL, OFF);
   loader.load(`books/${b.id}/board.webp`, t => {
     const [worn, relief, gloss, raised] = gilt(t.image); t.dispose();
-    Object.assign(red, {map:worn, bumpMap:relief, bumpScale:3.4, displacementMap:raised, displacementScale:.03, metalnessMap:gloss, roughnessMap:gloss, metalness:1, roughness:1}); red.needsUpdate = true; wake();
+    Object.assign(red, {map:worn, bumpMap:relief, bumpScale:2.3, displacementMap:raised, displacementScale:.013, metalnessMap:gloss, roughnessMap:gloss, metalness:1, roughness:1}); red.needsUpdate = true; wake();
   });
   // 釘子和小吊環
   const steel = new THREE.MeshStandardMaterial({color:'#7d6f60', roughness:.75, metalness:.35}), brass = new THREE.MeshStandardMaterial({color:'#86704a', roughness:.62, metalness:.5, envMap:studio(), envMapIntensity:.5});
@@ -1406,7 +1409,7 @@ function tearSheet(o, n) {  // 一張紙：正面印刷，背面隱約透出來�
     return sunlit(m);
   };
   const front = new THREE.Mesh(geo, make(THREE.FrontSide)), back = new THREE.Mesh(geo, make(THREE.BackSide)), g = new THREE.Group();
-  for (const m of [front, back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.sheet = n; g.add(m); }
+  for (const m of [front, back]) { m.receiveShadow = true; m.frustumCulled = false; m.userData.sheet = n; g.add(m); }
   o.g.add(g);
   const k = {n, puff:ragged.value, g, geo, front, back, torn, story, clear, ragged, p:0, path:null, peel:.004, wait:0, gone:false};
   ink(k, `books/${o.b.id}/${pageNo(n)}.webp`, t => { front.material.map = back.material.map = t; });
@@ -1427,20 +1430,17 @@ function toss(o, k) {
 }
 // 把一張紙擺到動作的第 p 步：0 掛著，RIP 撕開，之後往前飄、往下掉，1 已經掉出畫面
 const tilted = new THREE.Quaternion(), half = new THREE.Vector3(), AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
-// 一張 36 × 25 公分、大約 6 公克的紙放手以後怎麼掉：重力、迎面的空氣阻力（順著紙面滑幾乎沒有阻力，攤平時很大），
-// 還有壓力中心偏向前緣帶來的翻轉。算到掉出畫面為止，每格存：往下、往前、傾斜、彎曲、過了幾秒
+// 紙放手以後怎麼掉。算到掉出畫面為止，每格存：往下、往前、傾斜、彎曲、過了幾秒
 function glide(n, bend, deep) {
-  const a = ((n * 37) % 11) / 11, b = ((n * 53) % 17) / 17, h = 1 / 240, path = [];
-  let y = 0, z = 0, vy = 0, vz = 1.6, tip = bend / 2.3, spin = 1.1 + .7 * a;
+  // 紙立著往下掉幾乎沒有阻力，所以是直直落下；後段空氣從兩邊鑽進來，才開始輕輕飄一點
+  const a = ((n * 37) % 11) / 11, b = ((n * 53) % 17) / 17, h = 1 / 240, path = [], from = bend / 2.3, turn = n % 2 ? 1 : -1;
+  let y = 0, vy = 0;
   for (let i = 0; i < 480 && y > -deep; i++) {
-    if (i % 4 === 0) path.push([y, z, tip, bend, i * h]);
-    const s = Math.sin(tip), c = Math.cos(tip), along = vz * s - vy * c, face = vz * c + vy * s, v = Math.hypot(vy, vz) + 1e-6;
-    const push = -.85 * v * face, an = (-98 * s + push) / 2.6, at = 98 * c - (.09 + .03 * b) * v * along;
-    vz += (at * s + an * c) * h; vy += (an * s - at * c) * h; y += vy * h; z += vz * h;
-    spin += (12 / (CH * CH * 2.6) * (.1 + .05 * b) * CH * along / v * push - 1.1 * Math.abs(spin) * spin - 4.5 * spin) * h; tip += spin * h;
-    bend += (clamp(-.0014 * push, -.1, .1) - bend) * h / .055;  // 一放手就彈平，只剩一點點弧度
+    const t = i * h, late = smooth(clamp((t - .15) / .22, 0, 1)), settle = Math.exp(-t / .035);
+    if (i % 4 === 0) path.push([y, .22 * (1 - Math.exp(-t / .12)) + .3 * late * t, from * settle + turn * late * (.07 + .06 * a) * Math.sin((t - .15) * (11 + 4 * b)), bend * settle + late * .07 * Math.sin((t - .15) * 13 + 1), t]);
+    vy -= (98 - (.12 + .16 * late) * vy * vy) * h; y += vy * h;
   }
-  path.push([y, z, tip, bend, path.length * 4 * h]);
+  path.push([y, path.at(-1)[1], path.at(-1)[2], path.at(-1)[3], path.length * 4 * h]);
   return path;
 }
 const SLOW = 2.1;  // 畫面裡的日曆比實物小，照實際的秒數會快得看不清楚，放慢一點
@@ -1448,10 +1448,10 @@ function hang(o, k, most) {  // most：上面那張彎多少，這一張最多�
   const {p, n, peel} = k, up = smooth(clamp(p / (RIP * 1.25), 0, 1)), r = clamp((p - RIP) / (1 - RIP), 0, 1), side = n * 7 % 3 ? 1 : -1, odd = ((n * 37) % 11) / 11;
   const pos = k.geo.attributes.position, nor = k.geo.attributes.normal;
   // 還連著時從下面捲起來；撕開以後的姿勢由 glide 算好
-  if (!r) k.path = null; else k.path ??= glide(n, .85 * smooth(1 / 1.25), TOPS - CH / 2 - o.low);
+  if (!r) k.path = null; else k.path ??= glide(n, .42 * smooth(1 / 1.25), TOPS - CH / 2 - o.low);
   const at4 = r && k.path[Math.min(k.path.length - 1, r * (k.path.length - 1) | 0)], next = r && k.path[Math.min(k.path.length - 1, (r * (k.path.length - 1) | 0) + 1)];
   const now = r ? at4.map((v, i) => lerp(v, next[i], r * (k.path.length - 1) % 1)) : null;
-  const bend = r ? now[3] : Math.min(most, p > 0 ? .85 * up + peel * (1 - up) : peel);
+  const bend = r ? now[3] : Math.min(most, p > 0 ? .42 * up + peel * (1 - up) : peel);
   let y = 0, z = 0;
   for (let i = 0; i <= CROWS; i++) {
     const s = i / CROWS, a = bend * Math.pow(s, 1.3);
@@ -1465,8 +1465,8 @@ function hang(o, k, most) {  // most：上面那張彎多少，這一張最多�
   k.torn.value = r > 0 || k.ragged.value ? 1 : 0;
   const high = OFF + o.tall + .004 - (n - o.n) * .0026, at = k.g.position.set(0, TOPS, high), q = k.g.quaternion.identity();
   if (r) {
-    const [fall, out, tip, , t] = now, way = side * (.12 + .25 * odd);  // 往前滑的方向偏左或偏右一點
-    q.setFromAxisAngle(AY, way * smooth(clamp(t / .5, 0, 1))).multiply(tilted.setFromAxisAngle(axisZ, side * .16 * t)).multiply(tilted.setFromAxisAngle(AX, -(tip - bend / 2.3)));
+    const [fall, out, tip, , t] = now, way = side * (.1 + .2 * odd);  // 往前滑的方向偏左或偏右一點
+    q.setFromAxisAngle(AY, way * smooth(clamp((t - .12) / .4, 0, 1))).multiply(tilted.setFromAxisAngle(axisZ, side * .22 * Math.max(0, t - .14))).multiply(tilted.setFromAxisAngle(AX, -(tip - bend / 2.3)));
     // 以紙的中間為準
     const mid = (g, b) => { g.set(0, 0, 0); for (let i = 0, y = 0, z = 0; i < CROWS; i++) { const a = b * Math.pow((i + .5) / CROWS, 1.3); y -= Math.cos(a) * CH / CROWS; z += Math.sin(a) * CH / CROWS; g.y += y / CROWS; g.z += z / CROWS; } return g; };
     at.add(mid(half, k.path[0][3])).sub(mid(half, bend).applyQuaternion(q)); at.x += out * Math.sin(way); at.y += fall; at.z += out * Math.cos(way);
@@ -1516,7 +1516,7 @@ function sunbeam(now) {
     const where = soft(a, .06, .82, .42) * soft(b, -.3, .62, .6) + .62 * soft(a, -.62, -.2, .34) * soft(b, -.2, .5, .5);
     const sway = where && cloudy(a * 1.7 + 20 + Math.sin(wave) * .3, b * 2.4 + 11 + wave * .6, 2), lit = where * smooth(clamp((sway - .3) / .4, 0, 1)) * haze;
     const low = smooth(clamp((v + .25) / .8, 0, 1)) * soft(u, -1.5, 1.5, .5) * soft(v, -1, .93, .3);
-    const stain = stains[i >> 2] ??= (cloudy(u * 2.1 + 5, v * 2.1 + 30, 3) - .5) * .06 * soft(u, -1.5, 1.5, .3) * soft(v, -.93, .93, .2) + .03 * soft(u, -1.5, 1.5, .3) * soft(v, -.93, .93, .2), e = lit * .085 + low * .015;  // 牆自己也不是那麼平均
+    const stain = stains[i >> 2] ??= (cloudy(u * 2.1 + 5, v * 2.1 + 30, 3) - .5) * .06 * soft(u, -1.5, 1.5, .3) * soft(v, -.93, .93, .2) + .03 * soft(u, -1.5, 1.5, .3) * soft(v, -.93, .93, .2), e = lit * .09 + low * .01;  // 牆自己也不是那麼平均
     px.data[i] = 255 * (e + stain); px.data[i + 1] = 255 * (e * .86 + stain); px.data[i + 2] = 255 * (e * .62 + stain); px.data[i + 3] = 255;
   }
   g.putImageData(px, 0, 0); sunlight.needsUpdate = true; wake();
@@ -1571,13 +1571,13 @@ function frameWall(dt) {
   let moving = false;
   const o = wall, ease = calm ? 1 : 1 - Math.exp(-dt * 6);
   const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0004) return b; moving = true; return v; };
-  o.lift = go(o.lift, o.over ? .2 : .035);
+  o.lift = go(o.lift, o.over ? .11 : .035);
   thin(o, go(o.tall || o.thick(), o.thick()));
   let most = 9, clear = true;  // clear：上面沒有別張擋著
   for (const k of [...o.sheets.values()].sort((a, b) => a.n - b.n)) {
     const to = k.n < o.n ? 1 : 0;
     if (k.wait > 0) { k.wait -= dt; moving = true; }
-    else if (k.p !== to) { k.p = to ? Math.min(1, k.p + (k.p < RIP ? dt / 1.15 : dt * (1 - RIP) / (k.path ? k.path.at(-1)[4] * SLOW : 1))) : Math.max(0, k.p - dt / 1.3); moving = true; }
+    else if (k.p !== to) { k.p = to ? Math.min(1, k.p + (k.p < RIP ? dt / .8 : dt * (1 - RIP) / (k.path ? k.path.at(-1)[4] * SLOW : 1))) : Math.max(0, k.p - dt / 1.3); moving = true; }
     if (k.n < o.n - 1 && k.p === 1) { toss(o, k); continue; }  // 掉出去就不見了
     k.g.visible = k.p < 1 && (k.p > 0 || k.n <= o.n + 1 || k.wait > 0);
     if (zoomed && Math.abs(k.n - o.n) < 3 && k.n && k.n < o.b.wall - 1 && !k.asked) { k.asked = true; ink(k, `books/${o.b.id}/s${pageNo(k.n)}.webp`, t => { k.story.value = t; k.clear.value = 1; }); }
@@ -1606,10 +1606,10 @@ function frameWall(dt) {
   o.low = Math.min(o.eye - d * tan - CH * .8, -6);  // 掉到畫面外多低的地方
   const n = o.dusk = go(o.dusk, o.night ? 1 : 0, calm ? 1 : 1 - Math.exp(-dt * 4)), tone = o.shadow.material.uniforms.tone.value;
   sky.color.copy(DAY).lerp(NIGHT, n); sky.groundColor.set('#d9d8dc').lerp(NIGHT, n); sun.color.set('#fffdf9').lerp(NIGHT, n);
-  sky.intensity = lerp(1.72, .34, n); o.lamp.visible = n > 0; o.lamp.color.copy(NIGHT); o.lamp.intensity = 44 * n; o.red.envMapIntensity = lerp(.95, .05, n); o.red.emissive.setRGB(.045 * n, 0, .002 * n); o.shadow.material.opacity = lerp(.34, .55, n);
+  sky.intensity = lerp(1.4, .34, n); o.lamp.visible = n > 0; o.lamp.color.copy(NIGHT); o.lamp.intensity = 44 * n; o.red.envMapIntensity = lerp(.8, .05, n); o.red.emissive.setRGB(.045 * n, 0, .002 * n); o.shadow.material.opacity = lerp(.34, .55, n);
   for (const [i, m] of o.nooks.entries()) { m.material.uniforms.dark.value = lerp(.66, .8, n); m.material.uniforms.reach.value = i ? .55 + 2.6 * o.tall : .8; }
   tone.setRGB(lerp(.13, .12, n), lerp(.115, 0, n), lerp(.125, .015, n));
-  lamp(2.4, lerp(.56, .5, n), up.copy(WINDOW).lerp(CEILING, n).normalize());
+  lamp(2.4, lerp(.46, .5, n), up.copy(WINDOW).lerp(CEILING, n).normalize());
   sun.angle = Math.atan(8 / .85 / sun.position.length());
   sun.shadow.normalBias = .02; sun.shadow.radius = 9;
   sun.shadow.camera.near = sun.position.length() - 8; sun.shadow.camera.far = sun.position.length() + 8;
