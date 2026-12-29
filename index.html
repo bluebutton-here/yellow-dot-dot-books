@@ -91,26 +91,26 @@ const BOOKS = [
   {id:'bs', name:'睡前故事', en:'Bedtime Story', year:2026, sheet:true},
   // 膠裝：牛皮紙封面另有圖檔（cf/cb/cs/ci），trace 是描圖紙（verso：印在背面的那幾張），
   // fly 彩色扉頁（厚色紙）、folds 三折頁：前兩折就是左右頁，第三折從右頁翻出來；其餘（攝影也是）都是同一種灰紙
-  {id:'mit', peek:'01', paid:true, name:'MADE IN TAIWAN', en:'MADE IN TAIWAN, Cindy Cheng I-Hsin', year:2026, pages:150, w:1.05, h:2.45, glue:true,
+  {id:'mit', soft:.65, peek:'01', paid:true, name:'MADE IN TAIWAN', en:'MADE IN TAIWAN, Cindy Cheng I-Hsin', year:2026, pages:150, w:1.05, h:2.45, glue:true,
     about:['Made in Taiwan, Cindy Cheng I‑Hsin', 'Artist Book｜Portfolio', '2026｜Design by Blue Button & Cindy Cheng I‑Hsin', '154p｜10.5×24.5cm'],
     trace:[3,4,5,7,8,9,10,11,12,13,16,17,18,19,21,22,23,26], verso:[4,8,10,16,21,26], folds:[58,61],
     fly:{30:'#3c4a4c', 33:'#5f464b', 56:'#4c6691', 59:'#a17ca6', 62:'#9c956f'}},
-  // rev：頁圖換過就加一，瀏覽器才不會拿到舊的。own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
-  {id:'pf', own:true, clean:true, name:'作品集', en:'Portfolio', year:2026, pages:64, w:1.48, h:2.1, glue:true, peek:'13', tilt:[.07, -.02]},
-  {id:'wp', puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
-  {id:'ph', rev:'?2', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2025, pages:36, w:1.05, h:1.48, tilt:[-.06, -.03], ajar:.09, peek:'09', wideText:true, bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
+  // rev：頁圖換過就加一，瀏覽器才不會拿到舊的。own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。soft：翻頁時紙彎多少（她一本一本定的，沒寫是 1）。stiff：書小紙硬，攤得很平。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
+  {id:'pf', soft:.3, own:true, clean:true, name:'作品集', en:'Portfolio', year:2026, pages:64, w:1.48, h:2.1, glue:true, peek:'13', tilt:[.07, -.02]},
+  {id:'wp', soft:.1, puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
+  {id:'ph', soft:.3, rev:'?2', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2025, pages:36, w:1.05, h:1.48, tilt:[-.06, -.03], ajar:.09, peek:'09', wideText:true, bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
     about:['Wrapping Paper', 'Photo Books', '2025｜Print on paper｜36p｜A6 10.5×14.8cm｜First edition', '', 'A photo book of flowers at home, made from flower shop leftovers. About a year and a half of leftovers from working at a flower shop.']},
   // solo：上緣膠裝、只印單面，一張一張往上翻、翻到整本後面去
-  {id:'ag', own:true, clean:true, up:true, solo:true, name:'再見安芃家', en:"Goodbye An-peng's House", year:2024, pages:32, w:1.9, h:1.4, glue:true, peek:'02', tilt:[.05, .02], wideText:true,
+  {id:'ag', soft:.5, own:true, clean:true, up:true, solo:true, name:'再見安芃家', en:"Goodbye An-peng's House", year:2024, pages:32, w:1.9, h:1.4, glue:true, peek:'02', tilt:[.05, .02], wideText:true,
     about:["Goodbye An-peng's House", 'Photo Book', '2024｜Print on paper｜32p｜14×19cm｜First edition of 3, reprinted 2025', '', 'These photographs come from Modern House: Ultralight, a home exhibition held at the end of 2024. Their subject is the private residence that hosted it, seen through the eyes of an exhibiting artist in the middle of installing, capturing (pressing the shutter on) the “objects” that lie between the “work” and the “aura of the work (before the work)”. They do not rely on “composition” to present what they photograph. There is only one composition: place the subject in the middle of the frame, even if the horizon tilts.']},
-  {id:'aw', puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
-  {id:'ap', puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
+  {id:'aw', soft:.1, puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
+  {id:'ap', soft:.1, puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
   // wall：掛牆日曆的張數（含封面封底），圖檔 001 起，c 開頭的是兩倍清楚的整頁，zoom 時用
   {id:'cal', paid:true, name:'日曆', en:'Calendar, WANG, RU-XUAN', year:2023, wall:367,
     about:["Commissioning: Calendar＿WANG, RU‑XUAN Solo Exhibition '5th Floor, No.18' work", '2023｜Print on paper (367p)｜36×25cm']},
-  {id:'le', puffy:0.95, name:'關於髒掉的檸檬黃色', en:'About dirty (mistake) lemon yellow', year:2021, pages:20},
+  {id:'le', soft:.1, puffy:0.95, name:'關於髒掉的檸檬黃色', en:'About dirty (mistake) lemon yellow', year:2021, pages:20},
   // dye：[封面, 內頁] 的紙色；內頁和四本小手冊一樣是白道林
-  {id:'rc', own:true, clean:true, dye:['#f3eddd', '#fdfaf1'], name:'我坐在搖椅上', en:"I'm sitting in a rocking chair", year:2020, pages:64, w:.75, h:1.5, glue:true, peek:'05', wideText:true,
+  {id:'rc', soft:.3, own:true, clean:true, stiff:true, dye:['#f3eddd', '#fdfaf1'], name:'我坐在搖椅上', en:"I'm sitting in a rocking chair", year:2020, pages:64, w:.75, h:1.5, glue:true, peek:'05', wideText:true,
     about:["I'm sitting in a rocking chair", 'Poetry Zine', '2020｜Print on paper｜60p｜7.5×15cm｜Edition of about 25', '', 'A pocket book of Czech poems found at a bookstall, “Sedím v houpací židli” by Jaroslav Pospíšil, translated with Google’s photo translation.']},
 ];
 const W = .9, H = 1.5;            // 9 × 15 cm
@@ -510,15 +510,16 @@ function drape(faces, n, hs, sets, rim, t = 0) {
   }
 }
 // 翻頁：一個角先被拿起來，書口跟上，書背和另一個角最後才到；翻到一半時書口因為空氣慢一點點，剖面就成了 S 型。
-// flip.way：這次往後翻還是往前翻；flip.low：從下面的角（1）還是上面的角（-1）拿起。同時在翻的紙走同樣的路，才不會互相穿過
-const flip = {way:1, low:1};
+// flip.way：這次往後翻還是往前翻；flip.low：從下面的角（1）還是上面的角（-1）拿起，點在中間就介於兩者；flip.at：滑鼠點在哪個高度，紙還在翻的時候 low 會慢慢跟過去。同時在翻的紙走同樣的路，才不會互相穿過
+const flip = {way:1, low:1, at:1};
+const cornerOf = y => clamp(-y / (bh * .3), -1, 1);  // y：點在書上的高度，中間是 0
 function lead(p, s, v, lag, twist) {
   const most = Math.max(lag, twist);  // twist 不能比 lag 大，書背永遠最後到，紙才不會在書背旁邊起皺
-  const q = flip.way > 0 ? p : 1 - p, far = flip.low > 0 ? v : 1 - v, tip = clamp((s - .55) / .45, 0, 1), drag = twist * .8 * tip * tip * Math.sin(Math.PI * q) ** 2;
+  const q = flip.way > 0 ? p : 1 - p, far = lerp(1 - v, v, (flip.low + 1) / 2), tip = clamp((s - .55) / .45, 0, 1), drag = twist * .8 * tip * tip * Math.sin(Math.PI * q) ** 2;
   const a = smooth(clamp(q * (1 + most) - lag * (1 - s) - twist * far * s - drag, 0, 1));
   return flip.way > 0 ? a : 1 - a;
 }
-const limp = l => book.solo ? [.34, .14] : book.glue ? [LIMP * l.bend, (book.clean ? .26 : .15) * l.bend] : [.45 * l.bend, .28 * l.bend];
+const limp = l => (book.solo ? [.34, .14] : book.glue ? [LIMP * l.bend, (book.clean ? .26 : .15) * l.bend] : [.45 * l.bend, .28 * l.bend]).map(v => Math.max(.06, v * (book.soft ?? 1)));  // 再硬的紙也留一點點，看得出是從哪個角翻起
 const turning = l => l.p > 0 && l.p < 1;
 // 厚紙的三道切邊：上、下、書口
 function rimGeo(n, rows = 1) {
@@ -668,7 +669,7 @@ function openBook(b) {
     l.geo.dispose(); l.geoB.dispose(); if (l.rim) { body.remove(l.rim); l.rim.geometry.dispose(); l.rim.material.dispose(); } for (const q of l.more) q.geo.dispose();
   }
   target = 0; zoomed = false; side = 'R'; pinch = 1; held = hand = null;
-  bw = b.w || W; bh = b.h || H; [GLUED, GIVE, BELLY, BACK, FLUFF, LIMP] = b.clean ? [.022, .085, .34, .16, .27, .42] : [.05, .15, .6, .3, 1, .17];  // 作品集像小手冊：攤得平、書頁輕薄，側面只有那三十幾張紙
+  bw = b.w || W; bh = b.h || H; [GLUED, GIVE, BELLY, BACK, FLUFF, LIMP] = b.stiff ? [.022, .06, .1, .03, .12, .42] : b.clean ? [.022, .085, .34, .16, .27, .42] : [.05, .15, .6, .3, 1, .17];  // 作品集像小手冊：攤得平、書頁輕薄，側面只有那三十幾張紙
   leaves = b.sheet || b.wall ? [] : Array.from({length:sheets(b)}, (_, i) => makeLeaf(i));
   body.visible = !b.sheet && !b.wall;
   if (block) { body.remove(block); block.geometry.dispose(); block.material.dispose(); block = null; }
@@ -2001,7 +2002,8 @@ function frame(dt) {
   if (book.sheet) return frameSheet(dt);
   if (book.wall) return frameWall(dt);
   let moving = false;
-  if (!leaves.some(turning) && !held) { const i = leaves.findIndex((l, i) => l.p !== (i < target ? 1 : 0)); if (i >= 0) { flip.way = i < target ? 1 : -1; flip.low = 1; } }
+  if (!leaves.some(turning) && !held) { const i = leaves.findIndex((l, i) => l.p !== (i < target ? 1 : 0)); if (i >= 0) { flip.way = i < target ? 1 : -1; flip.low = flip.at; } }
+  else if (!held && flip.low !== flip.at) flip.low = Math.abs(flip.at - flip.low) < .01 ? flip.at : lerp(flip.low, flip.at, 1 - Math.exp(-dt * 5));
   const step = dt / (book.solo ? 1.35 : 1.15);  // 翻頁是這件作品本身，系統關掉動畫時也保留
   const facesUp = Math.cos(yaw) * Math.cos(pitch) > 0;
   leaves.forEach((l, i) => {
@@ -2136,6 +2138,7 @@ $('lamp').onclick = () => night(!wall.night);
 $('all').onclick = () => go('all');
 addEventListener('keydown', e => {
   if (table.on) return;
+  if (e.key.startsWith('Arrow')) flip.at = 1;
   if (e.key === 'ArrowRight' || book.up && e.key === 'ArrowUp') turn(1);
   else if (e.key === 'ArrowLeft' || book.up && e.key === 'ArrowDown') turn(-1);
   else if (e.key === 'Escape') zoomed ? setZoom(false) : $('all').click();
@@ -2257,7 +2260,7 @@ function seize(e) {  // 開始拖的那一刻，看方向決定是翻頁、拉�
     if (i < 0 || i >= N) return 'spin';
     for (const q of leaves) q.fTo = 0;
     hand.i = i; hand.s = clamp(Math.hypot(hand.x, held ? leaves[i].geo.attributes.position.getZ(SEG) * .5 : 0) / bw, .35, 1);
-    if (!leaves.some(turning)) { flip.way = leaves[i].p < .5 ? 1 : -1; flip.low = hand.y > bh * .12 ? -1 : 1; }  // 抓哪個角，就從哪個角翻起
+    if (!leaves.some(turning)) { flip.way = leaves[i].p < .5 ? 1 : -1; flip.low = flip.at = cornerOf(hand.y); }  // 抓哪個角，就從哪個角翻起
     held = {i, p:leaves[i].p}; hand.leaf = true;
   }
   hand.mode = hand.leaf ? 'leaf' : 'fold';
@@ -2381,13 +2384,14 @@ canvas.addEventListener('pointerup', e => {
     return;
   }
   if (!table.on && single()) {  // 手機放大時一次一頁：點右半邊往後，左半邊往前
-    const r = canvas.getBoundingClientRect();
+    const r = canvas.getBoundingClientRect(), h = pick(e);
+    flip.at = h ? cornerOf(body.worldToLocal(h.point).y) : 1;
     return turn(e.clientX - r.left > r.width / 2 ? 1 : -1);
   }
   const hit = pick(e);
   if (!hit) return;
   if (table.on) go(hit.object.userData.book.id);
-  else turn(body.worldToLocal(hit.point).x < (book.solo ? bw * .3 : 0) ? -1 : 1);  // 書溝左邊往前翻，右邊往後翻
+  else { const {x, y} = body.worldToLocal(hit.point); flip.at = cornerOf(y); turn(x < (book.solo ? bw * .3 : 0) ? -1 : 1); }  // 書溝左邊往前翻，右邊往後翻
 });
 
 // 畫布鋪滿整頁（清單和按鈕疊在上面），影子和拖動的書才不會被切掉；書還是對準中間那一塊
