@@ -1903,13 +1903,14 @@ function carry(e) {
 }
 // 每件東西的重量（0 輕、1 重）：Cindy 那本又厚又實，手冊輕，信封紙最輕。越重拿起來越慢、離桌越低、拖的時候越有慣性
 const heft = b => b.clean ? .4 : b.glue ? 1 : b.pages < 8 ? .1 : b.sheet ? 0 : .3;
+// 寬畫面的預設擺法：她自己在桌上排好的位置（桌面座標）。窄畫面照同樣的順序排成四排
+const SPOTS = {bs:[-4.28, .84], mit:[-2.06, .8], pf:[-.06, .72], ph:[1.62, .5], ag:[3.41, .65], rc:[-4.15, -1.93], le:[-1.94, -2], ap:[-.29, -1.96], aw:[1.16, -2.02], wp:[2.94, -1.89]};
 function frameTable(dt) {
   let moving = false;
   const ease = calm ? 1 : 1 - Math.exp(-dt * 8);
   const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0006) return b; moving = true; return v; };
   // 照真實大小擺
-  // 寬畫面兩排：上排信封紙、MADE IN TAIWAN、作品集、CV，下排五本小書。窄畫面四排
-  const wide = camera.aspect > 1.3, rows = wide ? [['bs', 'mit', 'pf', 'ag'], ['ph', 'aw', 'ap', 'le', 'rc', 'wp']] : [['bs', 'mit'], ['pf', 'ag'], ['ph', 'aw', 'ap'], ['le', 'rc', 'wp']];
+  const wide = stage.clientWidth / stage.clientHeight > 1.2, rows = [['bs', 'mit'], ['pf', 'ph', 'ag'], ['rc', 'le', 'ap'], ['aw', 'wp']];
   const rowsW = rows.map(() => 0), rowsH = rows.map(() => 0), order = [];
   rows.forEach((ids, row) => ids.forEach(id => {
     const k = table.books.find(k => k.b.id === id); order.push(k);
@@ -1925,7 +1926,8 @@ function frameTable(dt) {
         k[p] = k.at[i] + (x + b * dt) * e; v[i] = (v[i] - b * w * dt) * e;
       }
       if (Math.hypot(k.at[0] - k.px, k.at[1] - k.py) > .001 || Math.hypot(...v) > .004) moving = true; else { [k.px, k.py] = k.at; v[0] = v[1] = 0; }
-    } else {
+    } else if (wide) [k.px, k.py] = SPOTS[k.b.id];
+    else {
       k.px = k.x - rowsW[k.row] / 2;
       k.py = total / 2 - rowsH.slice(0, k.row).reduce((a, b) => a + b, 0) - rowsH[k.row] / 2 + k.g.userData.up;
     }
@@ -1961,7 +1963,8 @@ function frameTable(dt) {
   });
   // 相機從桌子前方斜斜往下看，退到所有書都進畫面
   const tilt = .62, x = Math.max(...rowsW) / 2 - .1, y = total / 2 - .1;
-  const right = wide ? Math.max(...order.map(k => k.x + k.w / 2 - rowsW[k.row] / 2)) - .1 : x;
+  const edges = wide ? table.books.flatMap(k => { const [a, b] = SPOTS[k.b.id], c = Math.cos(k.g.userData.z), n = Math.sin(k.g.userData.z); return [-.5, .5].flatMap(i => [-.5, .5].map(j => [a + i * k.bw * c - j * k.bh * n, b + i * k.bw * n + j * k.bh * c])); }) : [-1, 1].flatMap(i => [-1, 1].map(j => [i * x, j * y]));
+  let top = 0, low = 0;
   let near = 1, far = 30;
   view(false);
   for (let i = 0; i < 22; i++) {
@@ -1969,12 +1972,16 @@ function frameTable(dt) {
     camera.position.set(0, -Math.sin(tilt) * d, Math.cos(tilt) * d);
     camera.up.set(0, 1, 0); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
     let fits = true;
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-      corner.set(sx > 0 ? sy > 0 ? x : right : -x, sy * y, T).project(camera);
-      if (Math.abs(corner.x) > .97 || Math.abs(corner.y) > .92 || corner.z > 1) fits = false;
+    top = -9; low = 9;
+    for (const [a, b] of edges) {
+      corner.set(a, b, T).project(camera); top = Math.max(top, corner.y); low = Math.min(low, corner.y);
+      if (Math.abs(corner.x) > (wide ? .924 : .97) || corner.z > 1) fits = false;
     }
+    if (top - low > 1.84) fits = false;
     if (fits) far = d; else near = d;
   }
+  // 整桌放在清單下面的空間裡；寬畫面稍微靠上，和她排的一樣
+  rise = -stage.clientHeight * (top - 1 + (2 - top + low) * (wide ? .21 : .5)); shift = 0;
   view(true);
   for (const k of table.books) if (k.at && table.drag?.k !== k) {  // 視窗變小時，把跑到畫面外的書帶回來
     corner.set(...k.at, 0).project(camera);
