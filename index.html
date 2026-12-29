@@ -109,6 +109,9 @@ const BOOKS = [
   {id:'cal', paid:true, name:'日曆', en:'Calendar, WANG, RU-XUAN', year:2023, wall:367,
     about:["Commissioning: Calendar＿WANG, RU‑XUAN Solo Exhibition '5th Floor, No.18' work", '2023｜Print on paper (367p)｜36×25cm']},
   {id:'le', puffy:0.95, name:'關於髒掉的檸檬黃色', en:'About dirty (mistake) lemon yellow', year:2021, pages:20},
+  // dye：[封面, 外側內頁, 外側有幾張]，中間那幾張是白紙
+  {id:'rc', own:true, clean:true, dye:['#f3eddd', '#f1f3bd', 8], name:'我坐在搖椅上', en:"I'm sitting in a rocking chair", year:2020, pages:64, w:.75, h:1.5, glue:true, peek:'05', wideText:true,
+    about:["I'm sitting in a rocking chair", 'Poetry Zine', '2020｜Print on paper｜60p｜7.5×15cm｜Edition of about 25', '', 'A pocket book of Czech poems found at a bookstall, “Sedím v houpací židli” by Jaroslav Pospíšil, translated with Google’s photo translation.']},
 ];
 const W = .9, H = 1.5;            // 9 × 15 cm
 const SHEET = .0032;              // 紙與紙的間距
@@ -429,6 +432,7 @@ for (const k in STOCK) if (k !== 'cover') STOCK[k].t *= (THICK - 2 * COVER) / .0
 const sheets = b => b.solo ? b.pages : b.pages / 2 + (b.own ? 0 : 2);  // 幾張紙，連封面封底
 const MILK = '#fefcf6', WHITE = {cover:{t:.0035, bend:.5, tone:MILK}, page:{t:.0018, bend:1, tone:MILK}};  // 膠裝作品集：白紙裡只有一滴滴米色，整本約 0.6 公分
 const coverOf = b => b.clean ? WHITE.cover.t : COVER, thickOf = b => b.solo ? sheets(b) * WHITE.page.t : b.clean ? 2 * WHITE.cover.t + (sheets(b) - 2) * WHITE.page.t : THICK, roundOf = b => b.glue && !b.clean ? ROUND : 0;
+const hue = (b, i) => b.dye && (i === 0 || i === sheets(b) - 1 ? b.dye[0] : i <= b.dye[2] || i >= sheets(b) - 1 - b.dye[2] ? b.dye[1] : null);
 function stock(b, i) {
   if (b.solo) return WHITE.page;
   if (b.clean) return i === 0 || i === sheets(b) - 1 ? WHITE.cover : WHITE.page;
@@ -489,7 +493,7 @@ function pageEdges(b) {
   const S = at[N - 2];
   for (let i = 1; i < N - 1; i++) {
     const y = at[i - 1] / S * tall, h = at[i] / S * tall - y;
-    g.fillStyle = b.fly?.[i] || paint(stock(b, i)); g.fillRect(0, y, wide, h + 1);
+    g.fillStyle = b.fly?.[i] || hue(b, i) || paint(stock(b, i)); g.fillRect(0, y, wide, h + 1);
     g.fillStyle = `rgba(60,52,40,${(.02 + .07 * (i * 7 % 5) / 4) * (b.clean ? .25 : 1)})`; g.fillRect(0, y, wide, h + 1);  // 每張深淺差一點點
     g.fillStyle = b.clean ? 'rgba(60,56,50,.12)' : 'rgba(60,52,40,.2)'; g.fillRect(0, y, wide, Math.max(1, h * .14));  // 紙和紙中間的縫
   }
@@ -564,7 +568,7 @@ function makeLeaf(i) {
   // 書溝：靠近中線慢慢暗下去，最裡面一條細而深的線
   const cut = cuts(SEG, bw, bh, roundOf(book), book.glue ? 1.6 : 2), geo = sheetGeo(SEG, bw, bh, cut), last = sheets(book) - 1, cover = book.glue && !book.solo && (i === 0 || i === last);
   const kind = stock(book, i), fly = book.fly?.[i], wrap = !book.glue && kind.t > SHEET, thick = cover || fly || wrap;
-  const base = {...PULP, shadowSide:THREE.DoubleSide, color:kind.tone, ...(book.trace?.includes(i) && VELLUM), ...(wrap && !book.own && COTTON)};
+  const base = {...PULP, shadowSide:THREE.DoubleSide, color:hue(book, i) || kind.tone, ...(book.trace?.includes(i) && VELLUM), ...(wrap && !book.own && COTTON)};
   const mat = s => new THREE.MeshStandardMaterial({...base, side:s, map:blank});
   let fm, bm;
   if (cover && !book.clean) {
@@ -581,7 +585,7 @@ function makeLeaf(i) {
   const front = new THREE.Mesh(geo, fm), back = new THREE.Mesh(geoB, bm);
   let rim = null;
   if (book.glue || wrap) {  // 每張紙都有側面，書口才是一疊實實在在的紙
-    rim = new THREE.Mesh(rimGeo(SEG), new THREE.MeshStandardMaterial({color:fly || (cover || wrap ? kind.tone : kind === STOCK.trace ? '#e3e6e6' : book.clean ? '#f1ede3' : i % 2 ? '#e4dfd5' : '#d6d1c6'), roughness:1, side:THREE.DoubleSide}));
+    rim = new THREE.Mesh(rimGeo(SEG), new THREE.MeshStandardMaterial({color:fly || hue(book, i) || (cover || wrap ? kind.tone : kind === STOCK.trace ? '#e3e6e6' : book.clean ? '#f1ede3' : i % 2 ? '#e4dfd5' : '#d6d1c6'), roughness:1, side:THREE.DoubleSide}));
     rim.castShadow = !!thick; rim.frustumCulled = false; body.add(rim);
   }
   if (!book.glue && !book.own) for (const m of [fm, bm]) shine(m, .2, 'paper');  // 字是噴墨，微微亮
@@ -616,7 +620,7 @@ function openBook(b) {
   if (b.glue) makeBlock();
   crown.visible = !b.glue; if (b.glue) legs.visible = false;
   backbone.visible = !!b.glue;
-  if (b.glue) { backbone.material = b.clean ? whiteSpine : kraftSpine; binding.material.color.set(b.clean ? '#f4f0e6' : '#d9d4ca'); }
+  if (b.glue) { backbone.material = b.clean ? whiteSpine : kraftSpine; whiteSpine.color.set(hue(b, 0) || '#fefcf6'); binding.material.color.set(b.clean ? '#f4f0e6' : '#d9d4ca'); }
   if (b.glue && !b.clean && kraftSpine.map === blank) shot('books/mit/cs.webp', kraftSpine);
   if (b.sheet && !sheet) { sheet = makeSheet(); turner.add(sheet.g); }
   if (sheet) sheet.g.visible = !!b.sheet;
@@ -1641,7 +1645,7 @@ function buildTable() {
     const g = new THREE.Group(), w = b.w || W, h = b.h || H, t = b.glue ? thickOf(b) : T, cut = cuts(LIFT, w, h, roundOf(b));
     const geo = sheetGeo(LIFT, w, h, cut);
     const glow = {side:THREE.DoubleSide, shadowSide:THREE.DoubleSide, map:blank, emissive:'#ffffff', emissiveMap:blank, emissiveIntensity:0};
-    const mat = b.glue && !b.clean ? coverMat(glow) : shine(paper({...glow, ...(b.own ? {color:b.clean ? MILK : '#fefdfa'} : COTTON)}), .2, 'paper');
+    const mat = b.glue && !b.clean ? coverMat(glow) : shine(paper({...glow, ...(b.own ? {color:b.clean ? hue(b, 0) || MILK : '#fefdfa'} : COTTON)}), .2, 'paper');
     const top = new THREE.Mesh(geo, mat);
     let nest = null, slab = null, inner = null;
     top.castShadow = top.receiveShadow = true; top.frustumCulled = false;
@@ -1658,12 +1662,12 @@ function buildTable() {
       wall.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wall.setAttribute('normal', new THREE.Float32BufferAttribute(M, 3)); wall.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2)); wall.setIndex(I);
       const sides = edge(pageEdges(b).map); sides.side = sides.shadowSide = THREE.DoubleSide;
       const block = new THREE.Mesh(wall, sides); block.castShadow = true;
-      const first = new THREE.Mesh(geo.clone(), paper({color:b.clean ? MILK : '#efece2', shadowSide:THREE.DoubleSide, map:blank}));  // 封面底下的第一頁
+      const first = new THREE.Mesh(geo.clone(), paper({color:b.clean ? hue(b, 1) || MILK : '#efece2', shadowSide:THREE.DoubleSide, map:blank}));  // 封面底下的第一頁
       first.receiveShadow = true; inner = first;
       lay(first.geometry, LIFT, cut.hs, cut.sk.map(s => s * w - w / 2), cut.sk.map(() => d), cut.sk.map(() => 0)); first.castShadow = true; g.add(first);
       // 封面是厚牛皮紙，另外一片，掀起來看得到厚度
-      const under = new THREE.Mesh(geo.clone(), kraft({color:b.clean ? MILK : '#b18b60', side:THREE.BackSide})), rim = new THREE.Mesh(rimGeo(LIFT), kraft({color:b.clean ? '#f5f1e7' : STOCK.cover.tone, side:THREE.DoubleSide}));
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(t, h), b.clean ? kraft({color:MILK, side:THREE.DoubleSide}) : kraftMat('cs', {side:THREE.DoubleSide}));
+      const under = new THREE.Mesh(geo.clone(), kraft({color:b.clean ? hue(b, 0) || MILK : '#b18b60', side:THREE.BackSide})), rim = new THREE.Mesh(rimGeo(LIFT), kraft({color:b.clean ? hue(b, 0) || '#f5f1e7' : STOCK.cover.tone, side:THREE.DoubleSide}));
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(t, h), b.clean ? kraft({color:hue(b, 0) || MILK, side:THREE.DoubleSide}) : kraftMat('cs', {side:THREE.DoubleSide}));
       side.rotation.y = -Math.PI / 2; side.position.set(-w / 2 - .001, 0, t / 2);
       under.frustumCulled = rim.frustumCulled = false; rim.castShadow = true;
       g.add(block, under, rim, side); slab = {under:under.geometry, rim:rim.geometry};
@@ -1839,7 +1843,7 @@ function frameTable(dt) {
   const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0006) return b; moving = true; return v; };
   // 照真實大小擺
   // 寬畫面兩排：上排信封紙、MADE IN TAIWAN、作品集、CV，下排五本小書。窄畫面四排
-  const wide = camera.aspect > 1.3, rows = wide ? [['bs', 'mit', 'pf', 'ag'], ['ph', 'aw', 'ap', 'le', 'wp']] : [['bs', 'mit'], ['pf', 'ag'], ['ph', 'aw', 'ap'], ['le', 'wp']];
+  const wide = camera.aspect > 1.3, rows = wide ? [['bs', 'mit', 'pf', 'ag'], ['ph', 'aw', 'ap', 'le', 'rc', 'wp']] : [['bs', 'mit'], ['pf', 'ag'], ['ph', 'aw', 'ap'], ['le', 'rc', 'wp']];
   const rowsW = rows.map(() => 0), rowsH = rows.map(() => 0), order = [];
   rows.forEach((ids, row) => ids.forEach(id => {
     const k = table.books.find(k => k.b.id === id); order.push(k);
