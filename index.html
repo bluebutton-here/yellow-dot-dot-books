@@ -94,11 +94,11 @@ const BOOKS = [
     about:['Made in Taiwan, Cindy Cheng I‑Hsin', 'Artist Book, Portfolio', '2026, Design by Blue Button & Cindy Cheng I‑Hsin', '154p, 10.5×24.5cm'],
     trace:[3,4,5,7,8,9,10,11,12,13,16,17,18,19,21,22,23,26], verso:[4,8,10,16,21,26], folds:[58,61],
     fly:{30:'#3c4a4c', 33:'#5f464b', 56:'#4c6691', 59:'#a17ca6', 62:'#9c956f'}},
-  // own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
+  // rev：頁圖換過就加一，瀏覽器才不會拿到舊的。own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
   {id:'pf', own:true, clean:true, name:'作品集', en:'Portfolio', year:'2026 四月', pages:64, w:1.48, h:2.1, glue:true, tilt:[.07, -.02]},
   {id:'wp', puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
-  {id:'ph', own:true, up:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2024, pages:36, w:1.48, h:1.05, tilt:[-.06, -.03], ajar:.09, bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
-    about:['Wrapping Paper (Photo Book), Blue Button', '2024｜Saddle‑stitched, print on paper｜36p｜10.5×14.8cm｜First edition 2025', 'A photo book of flowers at home, made from flower shop leftovers. About a year and a half of leftovers from working at a flower shop.']},
+  {id:'ph', rev:'?2', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2024, pages:36, w:1.05, h:1.48, tilt:[-.06, -.03], ajar:.09, bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
+    about:['Wrapping Paper (Photo Book), Blue Button', '2024｜Saddle‑stitched, print on paper｜36p｜A6, 10.5×14.8cm｜First edition 2025', 'A photo book of flowers at home, made from flower shop leftovers. About a year and a half of leftovers from working at a flower shop.']},
   {id:'aw', puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
   {id:'ap', puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
   // wall：掛牆日曆的張數（含封面封底），圖檔 001 起，s 開頭的是小故事那一格
@@ -627,7 +627,7 @@ function setFace(mesh, n, isBack) {
   if (typeof n === 'number' && (n < 1 || n > book.pages) || mesh.userData.page === n) return;  // 封面、封底留白
   mesh.userData.page = n;
   const mine = loadId;
-  loader.load(`books/${book.id}/${String(n).padStart(2, '0')}.webp`, t => {
+  loader.load(`books/${book.id}/${String(n).padStart(2, '0')}.webp${book.rev || ''}`, t => {
     if (mine !== loadId || mesh.userData.page !== n) return t.dispose();
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -1648,7 +1648,7 @@ function buildTable() {
     zone.visible = false; zone.userData.book = b; zone.rotation.z = lie + lean;
     table.group.add(zone);
     table.books.push({...cut, b, g, geo, nest, pin:g.userData.pin, slab, bw:w, bh:h, t, thick:b.glue ? t + .006 : b.pages < 8 ? .04 : .125, mats:[mat], lift:-1, zone, w:(b.up ? h : w) + .5, h:(b.up ? w : h) + .5, up:0, rx:0, ry:0});
-    if (!b.glue || b.clean) shot(`books/${b.id}/${b.own ? '00' : '01'}.webp`, mat);
+    if (!b.glue || b.clean) shot(`books/${b.id}/${b.own ? '00' : '01'}.webp${b.rev || ''}`, mat);
   });
 }
 // 一條剖面線：xs、zs 是紙經過的點，寫進第 j 條紙帶
