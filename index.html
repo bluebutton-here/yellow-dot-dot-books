@@ -33,13 +33,12 @@ footer{padding:0 16px 40px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 #about{color:var(--soft);opacity:.72;flex-basis:100%;grid-column:1/-1;text-align:center;font-size:11px;line-height:1.5;margin:0;white-space:pre-line}
 @media(min-width:900px){#about{position:absolute;left:20px;bottom:24px;max-width:290px;text-align:left}.embed #about{left:16px}}
 .wall:not(.front) canvas{-webkit-mask-image:linear-gradient(#000 calc(100% - var(--foot) - 14px),transparent calc(100% - var(--foot)));mask-image:linear-gradient(#000 calc(100% - var(--foot) - 14px),transparent calc(100% - var(--foot)))}
-/* 日曆掛的房間：三面牆照鏡頭的角度擺（walls()）。白天照展場的照片：背光、偏冷的白牆，太陽落在地磚上，反彈一點暖光到牆上（#day）；晚上是天花板嵌燈的紅光（#lamps） */
-#wall{position:fixed;inset:0;z-index:-1;display:none;overflow:hidden;background:#f3f3f2;transition:background .8s}.night #wall{background:#2c0106}
+/* 日曆掛的牆，照鏡頭的角度擺（walls()）。白天是純白素面；晚上是天花板嵌燈的紅光（#lamps） */
+#wall{position:fixed;inset:0;z-index:-1;display:none;overflow:hidden;background:#fff;transition:background .8s}.night #wall{background:#2c0106}
 #wall div{position:absolute;left:0;top:0;height:1248px;transform-origin:0 0;isolation:isolate;overflow:hidden}
 #wall div::after{content:"";position:absolute;inset:0;opacity:.045;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23a)'/%3E%3C/svg%3E") 0 0/170px}
-#front{width:1920px;background:#f3f3f2}
+#front{width:1920px;background:#fff}
 #wall canvas{position:absolute;inset:auto;z-index:auto;left:432px;width:1056px;top:294px;height:660px;animation:none;-webkit-mask-image:none!important;mask-image:none!important}
-#day{mix-blend-mode:color-dodge;transition:opacity .8s}.night #day{opacity:0}
 #wall #lamps{left:0;top:0;width:1920px;height:1248px}
 #lamps,#wall div::before{opacity:0;transition:opacity .8s}.night #lamps,.night #wall div::before{opacity:1}
 .wall #wall{display:block}
@@ -64,7 +63,7 @@ footer{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.wall footer{grid-
 </style>
 </head>
 <body>
-<div id="wall"><div id="front"><canvas id="day" width="384" height="240"></canvas><canvas id="lamps" width="960" height="624"></canvas></div></div>
+<div id="wall"><div id="front"><canvas id="lamps" width="960" height="624"></canvas></div></div>
 <header>
   <nav id="list" aria-label="choose a book"></nav>
 </header>
@@ -1161,7 +1160,7 @@ const CW = 2.5, CH = 3.6, CROWS = 30, CCOLS = 10, PLY = .0013;  // 36 × 25 cm�
 const BOARD = {w:2.44, h:.85, y:2.05}, TOPS = 1.125;  // 牌子、整疊紙的上緣（中心是整件的正中間）
 const HANG = .085, HOLE = {x:.63, y:.085}, STORY = [.785, .2, .965, .425];  // 小故事那一格在頁面的哪裡（從左上角量），zoom 時換成清楚三倍的圖
 const KEEP = 9, RIP = .3;  // 一次撕很多天時最多飛幾張、掀到哪裡撕開
-const MOZAO = '#fcf7ea';  // 道林紙：淡淡的自然暖白，像剛印出來，沒有塗佈，近看有很細的紙漿
+const MOZAO = '#fefefc';  // 正常的白色道林，像剛印出來
 const NAIL = 2.62, OFF = .012, CARD = .042;
 // 光照展場：白天不開燈，白牆背光，窗戶在同一面牆的左邊；晚上是天花板的圓形嵌燈，紅光從日曆左上方下來
 const WINDOW = new THREE.Vector3(-1.9, 1.7, 4.6).normalize(), CEILING = new THREE.Vector3(-2.1, 3.1, 4.).normalize(), NIGHT = new THREE.Color().setRGB(1, .006, .034), DAY = new THREE.Color('#ffffff');
@@ -1206,22 +1205,18 @@ function gilt(img) {
   const hair = ge.getImageData(0, 0, w, h).data, R = .13 / 2.44 * 2.87;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
     const u = x / w * 2.87, v = y / h, m = gold.data[i] / 255, up = high[i] / 255, fibre = (hair[i] - 128) / 128;
-    const big = cloudy(u * 1.6 + 3, v * 1.9 + 8), mid = cloudy(u * 7 + 31, v * 8 + 2), fine = speck(u * 160, v * 170);
+    const fine = speck(u * 160, v * 170);
     // 離紙板邊緣多遠：上面兩個角是圓的
     const side = Math.min(u, 2.87 - u), qx = Math.max(0, R - side), qy = Math.max(0, R - v), rim = Math.min(side, v, 1 - v, qx && qy ? R - Math.hypot(qx, qy) : 9);
-    const pale = smooth(clamp((big - .34) / .36, 0, 1)), dust = Math.exp(-Math.max(0, v) / .13) * (.3 + .6 * mid);
     // 切邊露出一線灰紙板
     const bare = clamp((.0035 + .004 * fine - rim) / .004, 0, 1);
-    const film = clamp(dust * .03, 0, .04), grime = Math.exp(-Math.max(0, rim) / .05) * (.3 + .5 * mid) * .07;
-    // 金箔很薄，只有幾個地方燙得不夠實，隱約看到底下的紅紙
-    const edge = m * (1 - smooth(clamp((up - .52) / .26, 0, 1))), rub = cloudy(u * 9 + 7, v * 9 + 61, 3) * .62 + cloudy(u * 34 + 3, v * 34 + 9, 2) * .28 + fine * .16 + fibre * .16;
-    const foil = m * (1 - clamp((rub + edge * .2 - .8) / .05, 0, 1)), dull = smooth(clamp((cloudy(u * 5 + 90, v * 6 + 14, 3) - .4) / .3, 0, 1));
-    const base = [lerp(184, 190, pale), lerp(28, 34, pale), lerp(32, 37, pale)], leaf = [lerp(224, 208, dull), lerp(178, 162, dull), lerp(100, 88, dull)], pulp = [150, 136, 116], ash = [168, 152, 132];
-    const tone = (1 + fibre * (foil > .5 ? .08 : .4) + (fine - .5) * .1) * (1 - grime) * (1 - .2 * (m - foil));
-    for (let k = 0; k < 3; k++) old.data[i + k] = lerp(lerp(lerp(base[k], leaf[k], foil), pulp[k], bare), ash[k], film * (1 - .5 * foil)) * tone;
+    const foil = m;
+    const base = [198, 24, 30], leaf = [246, 206, 124], pulp = [172, 160, 142];
+    const tone = 1 + fibre * (foil > .5 ? .02 : .09) + (fine - .5) * .03;
+    for (let k = 0; k < 3; k++) old.data[i + k] = lerp(lerp(base[k], leaf[k], foil), pulp[k], bare) * tone;
     old.data[i + 3] = 255;
-    px.data.set([0, lerp(255, lerp(104, 138, dull), foil), foil * (1 - bare) * 210, 255], i);  // 綠：粗糙度，藍：金屬。紙完全不反光，只有金箔會
-    const lump = clamp(up * 120 + 50 + fibre * 34 * (1 - .5 * foil) + (mid - .5) * 14 + foil * 5 - bare * 16, 0, 255); gold.data.set([lump, lump, lump, 255], i);
+    px.data.set([0, lerp(255, 100, foil), foil * (1 - bare) * 210, 255], i);  // 綠：粗糙度，藍：金屬。紙完全不反光，只有金箔會
+    const lump = clamp(up * 120 + 50 + fibre * 12 * (1 - .5 * foil) + foil * 5 - bare * 16, 0, 255); gold.data.set([lump, lump, lump, 255], i);
   }
   gd.putImageData(old, 0, 0); gc.putImageData(px, 0, 0);
   // 穿繩子的洞：打孔的邊緣翻出一點灰紙板
@@ -1270,7 +1265,7 @@ function layers() {  // 紙板的斷面：灰色的紙漿一層一層壓在一�
 const LIT = {x:-2.9, y:4.3, z:1.6};  // 窗戶上方天花板的圓形嵌燈，離牆很近
 function makeWall(b) {
   const g = new THREE.Group(), hung = new THREE.Group(), paper = o => new THREE.MeshStandardMaterial({color:MOZAO, roughness:1, ...o});
-  const add = (geo, mat) => { for (const m of [mat].flat()) if (!m.isLit) { m.isLit = true; sunlit(m); } const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; hung.add(m); return m; };
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; hung.add(m); return m; };
   g.add(hung); hung.position.y = NAIL;  // 直接貼在牆上，撕的時候不會晃
   // 牌子：外面裱紅紙的厚紙板，壓得微微鼓起來，上面兩個角是圓的；字從背面壓凸，再燙金。紙是霧面的，只有金箔會亮
   const red = new THREE.MeshStandardMaterial({color:'#ffffff', map:blank, roughness:1, envMap:studio(), envMapIntensity:.5}), [face, edge] = plaque();
@@ -1278,7 +1273,7 @@ function makeWall(b) {
   add(edge, new THREE.MeshStandardMaterial({map:layers(), roughness:1, side:THREE.DoubleSide})).position.set(0, BOARD.y - NAIL, OFF);
   loader.load(`books/${b.id}/board.webp`, t => {
     const [worn, relief, gloss, raised] = gilt(t.image); t.dispose();
-    Object.assign(red, {map:worn, bumpMap:relief, bumpScale:2.3, displacementMap:raised, displacementScale:.013, metalnessMap:gloss, roughnessMap:gloss, metalness:1, roughness:1}); red.needsUpdate = true; wake();
+    Object.assign(red, {map:worn, bumpMap:relief, bumpScale:1.7, displacementMap:raised, displacementScale:.013, metalnessMap:gloss, roughnessMap:gloss, metalness:1, roughness:1}); red.needsUpdate = true; wake();
   });
   // 牆的顏色在網頁底色（#wall），這裡只接影子
   const lamp = new THREE.PointLight('#ff0000', 0, 0, 2); lamp.position.set(LIT.x, LIT.y, LIT.z); lamp.visible = false; g.add(lamp);  // 晚上那顆嵌燈，在日曆左上方；影子由 sun 投
@@ -1289,16 +1284,16 @@ function makeWall(b) {
       vertexShader:'varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader:`uniform float dark, reach; uniform vec3 tone; varying vec2 at; void main() {
         vec2 q = abs(at + vec2(-.02, .05) * reach) - vec2(${(w / 2 - .02).toFixed(3)}, ${(h / 2 - .02).toFixed(3)}); float d = max(length(max(q, 0.)) + min(max(q.x, q.y), 0.), 0.) / reach;
-        float a = .72 * exp(-d / .04) + .3 * exp(-d / .14) + .08 * exp(-d / .45); a *= 1. - smoothstep(.75, 1.15, d * reach);
+        float a = .62 * exp(-d / .02) + .2 * exp(-d / .08); a *= 1. - smoothstep(.75, 1.15, d * reach);
         gl_FragColor = vec4(tone, a * dark); }`}));
     m.position.set(0, y - NAIL, .003); m.renderOrder = -999; hung.add(m); return m;
   };
   const nooks = [nook(BOARD.w, BOARD.h, BOARD.y), nook(CW, CH, TOPS - CH / 2)];
   // 整疊紙：越撕越薄；最底下鬆鬆的，上面的紙縮進去一點點
-  const edgeOf = across => paper({map:strips(across, false, 240), color:'#faf4e4'});
+  const edgeOf = across => paper({map:strips(across, false, 184, 1.1), color:MOZAO});
   const [ex, ey] = [edgeOf(true), edgeOf(false)];
   const pack = add(new THREE.BoxGeometry(CW, CH, 1), [ex, ex, ey, ey, paper(), paper()]);
-  const cord = new THREE.MeshStandardMaterial({color:'#d04a40', map:chalky(), roughness:.88}), cords = [0, 1, 2, 3].map(() => add(new THREE.BufferGeometry(), cord));
+  const cord = new THREE.MeshStandardMaterial({color:'#cc2a2c', roughness:.6}), cords = [0, 1, 2, 3].map(() => add(new THREE.BufferGeometry(), cord));
   // 日曆紙上的洞：看進去是暗的
   const holes = [-1, 1].map(s => { const m = add(new THREE.CircleGeometry(.031, 20), new THREE.MeshBasicMaterial({color:'#2a211c'})); m.castShadow = m.receiveShadow = false; m.position.set(s * HOLE.x, TOPS - HOLE.y - NAIL, 0); return m; });
   const o = {b, g, hung, ragged:new Set(), shadow, nooks, red, dusk:0, night:false, pack, cords, holes, lamp, n:0, sheets:new Map(), tall:0, over:false, lift:.02, pan:[0, 0], thick:() => (b.wall - o.n) * PLY};
@@ -1332,11 +1327,6 @@ function join(...all) {
   for (const q of all) { for (const i of q.index.array) ix.push(i + n); n += q.attributes.position.count; }
   g.setIndex(ix); return g;
 }
-function chalky() {  // 放久的塑膠：顏色退得不均勻，沾了一點灰
-  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 16;
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 256; x++) { const v = 206 + (cloudy(x / 22, y / 5, 3) - .5) * 110 + (speck(x, y) - .5) * 22; g.fillStyle = `rgb(${v},${v * .985},${v * .96})`; g.fillRect(x, y, 1, 1); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
 // 揉過的紙：一條條長短不一的折痕。紅、綠：表面往哪邊斜，藍：折線
 const creases = {value:null};
 function crumple() {
@@ -1355,7 +1345,7 @@ function crumple() {
 function tearSheet(o, n) {  // 一張紙：正面印刷，背面隱約透出來；兩個繩孔，撕下來後孔往上裂開
   const geo = new THREE.PlaneGeometry(CW, CH, CCOLS, CROWS), torn = {value:0}, story = {value:null}, clear = {value:0}, ragged = {value:o.ragged.has(n) ? 1 : 0};
   const make = side => {
-    const m = new THREE.MeshStandardMaterial({color:MOZAO, roughness:1, map:blank, bumpMap:pulpy, bumpScale:.9, side, shadowSide:THREE.DoubleSide});
+    const m = new THREE.MeshStandardMaterial({color:MOZAO, roughness:1, map:blank, bumpMap:pulpy, bumpScale:.12, side, shadowSide:THREE.DoubleSide});
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, {torn, story, clear, ragged, creases, pulp:{value:pulpy}});
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec2 vPage;\nvoid main() { vPage = uv;');
@@ -1373,7 +1363,7 @@ function tearSheet(o, n) {  // 一張紙：正面印刷，背面隱約透出來�
         diffuseColor.rgb *= ${side === THREE.BackSide ? 'mix(vec3(1.), ink.rgb, .08)' : 'ink.rgb'};
         // 紙面：近看有紙漿的雲紋和很細的纖維
         float fibre = texture2D(pulp, at * .62 + ${(n % 7 * .13).toFixed(2)}).r + texture2D(pulp, at * 1.9).r - 1., grain = texture2D(pulp, at * 4.3).r - .5;
-        diffuseColor.rgb *= 1. + fibre * .075 + grain * .07;
+        diffuseColor.rgb *= 1. + fibre * .01 + grain * .014;
         if (ragged > .5) {  // 在地上待過又攤平：只剩幾道淡淡的摺痕
           vec3 bump = texture2D(creases, vec2(at.x / ${CW.toFixed(2)} + .5, at.y / ${CH.toFixed(2)}) * ${n % 2 ? 'vec2(-1., 1.)' : 'vec2(1., -1.)'} + vec2(${n % 2 ? '1., 0.' : '0., 1.'})).rgb;
           float slope = dot(bump.rg - .5, vec2(${n % 2 ? '1.1, 1.' : '-1.1, -1.'}));
@@ -1382,7 +1372,7 @@ function tearSheet(o, n) {  // 一張紙：正面印刷，背面隱約透出來�
         }`);
     };
     m.customProgramCacheKey = () => 'tear' + side + n;
-    return sunlit(m);
+    return m;
   };
   const front = new THREE.Mesh(geo, make(THREE.FrontSide)), back = new THREE.Mesh(geo, make(THREE.BackSide)), g = new THREE.Group();
   for (const m of [front, back]) { m.receiveShadow = true; m.frustumCulled = false; m.userData.sheet = n; g.add(m); }
@@ -1475,51 +1465,13 @@ const speck = (x, y) => {
   return lerp(lerp(at(i, j), at(i + 1, j), u), lerp(at(i, j + 1), at(i + 1, j + 1), u), v);
 };
 const cloudy = (x, y, n = 4) => { let s = 0, w = .5, all = 0; for (let i = 0; i < n; i++) { s += w * speck(x, y); all += w; x = x * 2.03 + 17.3; y = y * 2.03 + 9.1; w /= 2; } return s / all; };
-// 太陽光：落在展場的亮面地磚上，再柔柔反到牆上。沒有硬邊，跟著太陽慢慢移動
-let sunned = 0, outside = .6;  // outside：現在外面多亮，雲經過時會暗下來
-const sunlight = new THREE.CanvasTexture($('day')), toRoom = {value:new THREE.Matrix4()}, sunny = {value:1};
-sunlight.generateMipmaps = false; sunlight.minFilter = THREE.LinearFilter;
-function sunbeam(now) {
-  if (!document.body.classList.contains('wall') || document.body.classList.contains('night')) { sunned = 0; return; }
-  requestAnimationFrame(sunbeam);
-  if (now - sunned < 85) return;
-  sunned = now;
-  const c = $('day'), W = c.width, H = c.height, g = c.getContext('2d'), px = sunbeam.px ??= g.createImageData(W, H), t = now / 1000, k = 1 / 6.9;
-  // 外面的亮度：偶爾有雲慢慢經過
-  outside = .12 + .88 * smooth(clamp((cloudy(t / 13 + 4, 2.5, 2) - .3) / .36, 0, 1));
-  // 幾片折進來的光，各走各的，斜斜的、邊緣很糊
-  const sheets = [[.42 + .34 * Math.sin(t / 7.5), .12 + .16 * Math.sin(t / 10 + 1), .36, .5, 1], [-.5 + .3 * Math.sin(t / 9.2 + 2), -.02 + .2 * Math.sin(t / 8 + 4), .3, .42, .8], [.02 + .5 * Math.sin(t / 12.5 + 4), -.26 + .1 * Math.sin(t / 9), .42, .2, .55]];
-  // 光只在旁邊的牆上，日曆和它周圍一圈是完全均勻的
-  const clear = (x, y) => smooth(clamp((Math.hypot(Math.max(0, Math.abs(x) - 1.5), Math.max(0, Math.abs(y) - 2.9)) - .5) / 2.2, 0, 1));
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-    const u = (x / W - .5) * 22 * k, v = (y / H - .5) * 13.75 * k, a = u + v * .55, b = v - u * .18, rim = smooth(clamp((1.55 - Math.abs(u)) / .5, 0, 1)) * smooth(clamp((.96 - Math.abs(v)) / .3, 0, 1));
-    let lit = 0; for (const [p, q, w, l, much] of sheets) lit += much * Math.exp(-(((a - p) / w) ** 2) - ((b - q) / l) ** 2);
-    const wavy = .62 + .76 * cloudy(a * 1.5 + 20 + t * .035, b * 1.9 + 11 - t * .02, 2), e = rim * clear(u / k, v / k) * outside * .055 * Math.min(1, lit * wavy), n = e && (dice[(x + y * 67) & 4095] - .5) * 1.4;
-    px.data[i] = 255 * e + n; px.data[i + 1] = 255 * e * .95 + n; px.data[i + 2] = 255 * e * .84 + n; px.data[i + 3] = 255;
-  }
-  g.putImageData(px, 0, 0); sunlight.needsUpdate = true; wake();
-}
-// 同一片日光也灑在日曆和牌子上：每一點沿著太陽的方向投到牆上，看那裡亮不亮
-function sunlit(m) {
-  const was = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '';
-  m.onBeforeCompile = (sh, r) => {
-    was.call(m, sh, r); Object.assign(sh.uniforms, {sunlight:{value:sunlight}, toRoom, sunny});
-    sh.vertexShader = 'uniform mat4 toRoom; varying vec3 vRoom;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vRoom = (toRoom * modelMatrix * vec4(transformed, 1.)).xyz;');
-    sh.fragmentShader = 'uniform sampler2D sunlight; uniform float sunny; varying vec3 vRoom;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-      vec3 beam = texture2D(sunlight, (vRoom.xy + vRoom.z * vec2(.41, -.37)) / vec2(22., 13.75) + .5).rgb;
-      outgoingLight *= pow(1. / (1. - beam * sunny), vec3(2.2));\n#include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => key + 'sun';
-  return m;
-}
 // 三面牆跟著鏡頭走，照展場的樣子：右邊不遠就是牆角，左邊隔著窗戶還有一大段
 const PX = 48, SIDE = 5.2, sheetOf = {
   front:new THREE.Matrix4().set(1 / PX, 0, 0, -20,  0, -1 / PX, 0, 13,  0, 0, 1, 0,  0, 0, 0, 1),
-}, onScreen = new THREE.Matrix4(), flatten = new THREE.Matrix4(), standing = new THREE.Vector3();
+}, onScreen = new THREE.Matrix4(), flatten = new THREE.Matrix4();
 function walls() {
   const W = canvas.clientWidth, H = canvas.clientHeight;
   camera.updateMatrixWorld(); turner.updateMatrixWorld();
-  toRoom.value.copy(turner.matrixWorld).invert(); standing.copy(camera.position).applyMatrix4(toRoom.value);
   onScreen.set(W / 2, 0, 0, W / 2,  0, -H / 2, 0, H / 2,  0, 0, 0, 0,  0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(turner.matrixWorld);
   for (const id in sheetOf) {
     const el = $(id);
@@ -1539,7 +1491,7 @@ function pools() {  // 紅光只從天花板的圓孔出來：最靠牆的那顆
   }
   g.putImageData(px, 0, 0);
 }
-function indoors() { const on = !!(book?.wall && wall) && !table.on; document.body.classList.toggle('wall', on); document.body.classList.toggle('night', on && wall.night); if (on && !pools.done) { pools.done = true; pools(); } if (on && !wall.night && !sunned) { sunned = 1; requestAnimationFrame(sunbeam); } }
+function indoors() { const on = !!(book?.wall && wall) && !table.on; document.body.classList.toggle('wall', on); document.body.classList.toggle('night', on && wall.night); if (on && !pools.done) { pools.done = true; pools(); } }
 function night(on) { wall.night = on; indoors(); label(); wake(); }
 function frameWall(dt) {
   let moving = false;
@@ -1576,20 +1528,20 @@ function frameWall(dt) {
   viewW = go(viewW, box[0] * 2 / pinch); o.high = go(o.high ?? box[1], box[1] / pinch);
   focusX = go(focusX, box[2]); o.eye = go(o.eye ?? 0, box[3]);
   const tan = Math.tan(camera.fov * Math.PI / 360), d = Math.max(o.high / tan, viewW / 2 / tan / camera.aspect);
-  o.lit = true; cast.uniforms.soft.value = lerp(2.1, 1.7, o.dusk);
+  o.lit = true; cast.uniforms.soft.value = lerp(3.2, 1.7, o.dusk);
   o.low = Math.min(o.eye - d * tan - CH * .8, -6);  // 掉到畫面外多低的地方
   const n = o.dusk = go(o.dusk, o.night ? 1 : 0, calm ? 1 : 1 - Math.exp(-dt * 4)), tone = o.shadow.material.uniforms.tone.value;
-  sky.color.copy(DAY).lerp(NIGHT, n); sky.groundColor.set('#d9d8dc').lerp(NIGHT, n); sun.color.set('#fffdf9').lerp(NIGHT, n);
-  sky.intensity = lerp(2.42, .34, n); o.lamp.visible = n > 0; o.lamp.color.copy(NIGHT); o.lamp.intensity = 44 * n; o.red.envMapIntensity = lerp(.8, .05, n); o.red.emissive.setRGB(.045 * n, 0, .002 * n); o.shadow.material.opacity = lerp(.34, .55, n);
-  for (const [i, m] of o.nooks.entries()) { m.material.uniforms.dark.value = lerp(.56, .8, n); m.material.uniforms.reach.value = i ? .55 + 1.2 * o.tall : .8; }
-  tone.setRGB(lerp(.13, .12, n), lerp(.115, 0, n), lerp(.125, .015, n));
+  sky.color.copy(DAY).lerp(NIGHT, n); sky.groundColor.set('#e9e9eb').lerp(NIGHT, n); sun.color.set('#fffdf9').lerp(NIGHT, n);
+  sky.intensity = lerp(2.6, .34, n); o.lamp.visible = n > 0; o.lamp.color.copy(NIGHT); o.lamp.intensity = 44 * n; o.red.envMapIntensity = lerp(.8, .05, n); o.red.emissive.setRGB(.045 * n, 0, .002 * n); o.shadow.material.opacity = lerp(.24, .55, n);
+  for (const [i, m] of o.nooks.entries()) { m.material.uniforms.dark.value = lerp(.5, 1.1, n); m.material.uniforms.reach.value = i ? .55 + 1.2 * o.tall : .8; }
+  tone.setRGB(lerp(.15, .12, n), lerp(.15, 0, n), lerp(.16, .015, n));
   lamp(2.4, lerp(.62, .5, n), up.copy(WINDOW).lerp(CEILING, n).normalize());
   sun.angle = Math.atan(8 / .85 / sun.position.length());
   sun.shadow.normalBias = .02; sun.shadow.radius = 9;
   sun.shadow.camera.near = sun.position.length() - 8; sun.shadow.camera.far = sun.position.length() + 8;
   desk.visible = false;
   camera.position.set(focusX, o.eye, d + .1); camera.lookAt(focusX, o.eye, 0);
-  sunny.value = 1 - n; walls();
+  walls();
   renderer.render(scene, camera);
   return moving;
 }
@@ -1598,11 +1550,11 @@ function frameWall(dt) {
 const T = .07, LIFT = 24, FOLD = 56, NEST = 7;
 const table = {on:null, group:new THREE.Group(), books:[], over:null, aim:{x:0, y:0}, drag:null, turns:0};
 scene.add(table.group);
-function strips(across, mixed, many = 64) {
+function strips(across, mixed, many = 64, soft = 1) {
   const c = document.createElement('canvas'), n = mixed ? 150 : many;
   c.width = across ? n : 1; c.height = across ? 1 : n;
   const g = c.getContext('2d');
-  for (let i = 0; i < n; i++) { g.fillStyle = mixed ? ['#e4e3de', '#cfcfcb', '#dedcd6', '#eceded', '#c4c3be'][(i * 7 + (i >> 3)) % 5] : i % 5 === 0 ? '#c8c8c9' : i % 5 === 3 ? '#e8e8e9' : '#fcfcfc'; across ? g.fillRect(i, 0, 1, 1) : g.fillRect(0, i, 1, 1); }
+  for (let i = 0; i < n; i++) { g.fillStyle = mixed ? ['#e4e3de', '#cfcfcb', '#dedcd6', '#eceded', '#c4c3be'][(i * 7 + (i >> 3)) % 5] : `rgb(${Array(3).fill(Math.round(252 - (i % 5 === 0 ? 52 : i % 5 === 3 ? 20 : 0) * soft))})`; across ? g.fillRect(i, 0, 1, 1) : g.fillRect(0, i, 1, 1); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
