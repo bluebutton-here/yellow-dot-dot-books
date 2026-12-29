@@ -90,15 +90,15 @@ const BOOKS = [
   {id:'bs', name:'睡前故事', en:'Bedtime Story', year:2026, sheet:true},
   // 膠裝：牛皮紙封面另有圖檔（cf/cb/cs/ci），trace 是描圖紙（verso：印在背面的那幾張），
   // fly 彩色扉頁（厚色紙）、folds 三折頁：前兩折就是左右頁，第三折從右頁翻出來；其餘（攝影也是）都是同一種灰紙
-  {id:'mit', paid:true, name:'MADE IN TAIWAN', en:'MADE IN TAIWAN, Cindy Cheng I-Hsin', year:2026, pages:150, w:1.05, h:2.45, glue:true,
+  {id:'mit', peek:'01', paid:true, name:'MADE IN TAIWAN', en:'MADE IN TAIWAN, Cindy Cheng I-Hsin', year:2026, pages:150, w:1.05, h:2.45, glue:true,
     about:['Made in Taiwan, Cindy Cheng I‑Hsin', 'Artist Book, Portfolio', '2026, Design by Blue Button & Cindy Cheng I‑Hsin', '154p, 10.5×24.5cm'],
     trace:[3,4,5,7,8,9,10,11,12,13,16,17,18,19,21,22,23,26], verso:[4,8,10,16,21,26], folds:[58,61],
     fly:{30:'#3c4a4c', 33:'#5f464b', 56:'#4c6691', 59:'#a17ca6', 62:'#9c956f'}},
   // rev：頁圖換過就加一，瀏覽器才不會拿到舊的。own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
-  {id:'pf', own:true, clean:true, name:'作品集', en:'Portfolio', year:'2026 四月', pages:64, w:1.48, h:2.1, glue:true, tilt:[.07, -.02]},
+  {id:'pf', own:true, clean:true, name:'作品集', en:'Portfolio', year:'2026 四月', pages:64, w:1.48, h:2.1, glue:true, peek:'13', tilt:[.07, -.02]},
   {id:'wp', puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
-  {id:'ph', rev:'?2', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2024, pages:36, w:1.05, h:1.48, tilt:[-.06, -.03], ajar:.09, bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
-    about:['Wrapping Paper (Photo Book), Blue Button', '2024｜Saddle‑stitched, print on paper｜36p｜A6, 10.5×14.8cm｜First edition 2025', 'A photo book of flowers at home, made from flower shop leftovers. About a year and a half of leftovers from working at a flower shop.']},
+  {id:'ph', rev:'?2', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2025, pages:36, w:1.05, h:1.48, tilt:[-.06, -.03], ajar:.09, peek:'09', bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
+    about:['Wrapping Paper', 'Photo Books', '2025', 'Print on paper｜36p｜A6, 10.5×14.8cm｜First edition', 'A photo book of flowers at home, made from flower shop leftovers. About a year and a half of leftovers from working at a flower shop.']},
   {id:'aw', puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
   {id:'ap', puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
   // wall：掛牆日曆的張數（含封面封底），圖檔 001 起，s 開頭的是小故事那一格
@@ -1599,7 +1599,7 @@ function buildTable() {
     const glow = {side:THREE.DoubleSide, shadowSide:THREE.DoubleSide, map:blank, emissive:'#ffffff', emissiveMap:blank, emissiveIntensity:0};
     const mat = b.glue && !b.clean ? coverMat(glow) : shine(paper({...glow, ...(b.own ? {color:b.clean ? MILK : '#fefdfa'} : COTTON)}), .2, 'paper');
     const top = new THREE.Mesh(geo, mat);
-    let nest = null, slab = null;
+    let nest = null, slab = null, inner = null;
     top.castShadow = top.receiveShadow = true; top.frustumCulled = false;
     g.add(top);
     if (b.glue) {
@@ -1614,7 +1614,8 @@ function buildTable() {
       wall.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wall.setAttribute('normal', new THREE.Float32BufferAttribute(M, 3)); wall.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2)); wall.setIndex(I);
       const sides = edge(pageEdges(b).map); sides.side = sides.shadowSide = THREE.DoubleSide;
       const block = new THREE.Mesh(wall, sides); block.castShadow = true;
-      const first = new THREE.Mesh(geo.clone(), paper({color:b.clean ? MILK : '#efece2', shadowSide:THREE.DoubleSide}));  // 封面底下的第一頁
+      const first = new THREE.Mesh(geo.clone(), paper({color:b.clean ? MILK : '#efece2', shadowSide:THREE.DoubleSide, map:blank}));  // 封面底下的第一頁
+      first.receiveShadow = true; inner = first;
       lay(first.geometry, LIFT, cut.hs, cut.sk.map(s => s * w - w / 2), cut.sk.map(() => d), cut.sk.map(() => 0)); first.castShadow = true; g.add(first);
       // 封面是厚牛皮紙，另外一片，掀起來看得到厚度
       const under = new THREE.Mesh(geo.clone(), kraft({color:b.clean ? MILK : '#b18b60', side:THREE.BackSide})), rim = new THREE.Mesh(rimGeo(LIFT), kraft({color:b.clean ? '#f5f1e7' : STOCK.cover.tone, side:THREE.DoubleSide}));
@@ -1640,6 +1641,8 @@ function buildTable() {
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
       const pin = pins(false);
       g.add(m, pin); g.userData.pin = pin;
+      inner = new THREE.Mesh(sheetGeo(LIFT, w, h, cut), paper({color:b.own ? '#fefdfa' : PULP.color, shadowSide:THREE.DoubleSide, map:blank}));  // 翻開時露出來的那一頁
+      inner.receiveShadow = true; inner.frustumCulled = false; g.add(inner);
     }
     const lie = b.up ? -Math.PI / 2 : 0; g.rotation.z = g.userData.z = lie + lean; g.userData.lie = lie; g.userData.up = high;
     table.group.add(g);
@@ -1647,7 +1650,8 @@ function buildTable() {
     const zone = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.08, h * 1.04), plain);
     zone.visible = false; zone.userData.book = b; zone.rotation.z = lie + lean;
     table.group.add(zone);
-    table.books.push({...cut, b, g, geo, nest, pin:g.userData.pin, slab, bw:w, bh:h, t, thick:b.glue ? t + .006 : b.pages < 8 ? .04 : .125, mats:[mat], lift:-1, zone, w:(b.up ? h : w) + .5, h:(b.up ? w : h) + .5, up:0, rx:0, ry:0});
+    shot(`books/${b.id}/${b.peek || '05'}.webp${b.rev || ''}`, inner.material);
+    table.books.push({...cut, b, g, geo, nest, inner, peek:0, pin:g.userData.pin, slab, bw:w, bh:h, t, thick:b.glue ? t + .006 : b.pages < 8 ? .04 : .125, mats:[mat], lift:-1, zone, w:(b.up ? h : w) + .5, h:(b.up ? w : h) + .5, up:0, rx:0, ry:0});
     if (!b.glue || b.clean) shot(`books/${b.id}/${b.own ? '00' : '01'}.webp${b.rev || ''}`, mat);
   });
 }
@@ -1665,12 +1669,24 @@ function ribbon(geo, j, n, h, xs, zs) {
   pos.needsUpdate = nor.needsUpdate = true;
   geo.boundingSphere = null;
 }
-function curl(k, lift) {
+// 指到的書稍微翻開：紙從書背附近轉起來，外緣再多彎一點。turn 是翻開的角度
+const PEEK = .9;
+function hinge(xs, zs, turn, w) {
+  if (!turn) return [xs, zs];
+  const X = [xs[0]], Z = [zs[0]]; let s = 0;
+  for (let i = 1; i < xs.length; i++) {
+    const dx = xs[i] - xs[i - 1], dz = zs[i] - zs[i - 1], l = Math.hypot(dx, dz), m = s + l / 2; s += l;
+    const a = turn * (1 - Math.exp(-m / .05)) * (.84 + .3 * m / w), c = Math.cos(a), n = Math.sin(a);
+    X.push(X[i - 1] + dx * c - dz * n); Z.push(Z[i - 1] + dx * n + dz * c);
+  }
+  return [X, Z];
+}
+function curl(k, lift, peek = 0) {
   if (!k.nest) {  // 膠裝：只有封面掀起一點
     const xs = [], zs = [], as = [], c = coverOf(k.b);
     let x = -k.bw / 2, z = k.t - c / 2 + .001;
     for (let i = 0; i <= LIFT; i++) {
-      const s = k.sk[i], a = lift * .5 * Math.pow(s, .5), d = i && (s - k.sk[i - 1]) * k.bw;
+      const s = k.sk[i], a = lift * .5 * Math.pow(s, .5) + peek * .78 * (1 - Math.exp(-s * k.bw / .06)), d = i && (s - k.sk[i - 1]) * k.bw;
       x += Math.cos(a) * d; z += Math.sin(a) * d;
       xs.push(x); zs.push(z); as.push(a);
     }
@@ -1691,15 +1707,18 @@ function curl(k, lift) {
   };
   const air = j => few ? 1 : j ? .82 * (1 - j / NEST) : 1, sag = Math.min(...half(-1, FOLD / 2, 0)[1]);
   for (let j = 0; j < NEST; j++) {
-    const [xd, zd] = half(-air(j), FOLD / 2, 0), [xu, zu] = half(air(j), FOLD / 2, 0);
+    const [xd, zd] = half(-air(j), FOLD / 2, 0), [xu, zu] = hinge(...half(air(j), FOLD / 2, 0), peek * PEEK * ([1, .93, .8][j] || 0), k.bw);  // 封面帶著前面兩張一起翻起來
     ribbon(k.nest, j, FOLD, k.bh, [...xd.toReversed(), ...xu.slice(1)], [...zd.toReversed(), ...zu.slice(1)].map(z => z - sag + .002));
   }
-  const [xs, zs] = half(1, LIFT, .0025);
+  const [xi, zi] = half(air(3), LIFT, .0012);
+  ribbon(k.inner.geometry, 0, LIFT, k.bh, xi, zi.map(z => z - sag + .002)); k.inner.visible = peek > .02;
+  const [xs, zs] = hinge(...half(1, LIFT, .0025), peek * PEEK, k.bw);
   ribbon(k.geo, 0, LIFT, k.bh, xs, zs.map(z => z - sag + .002));
   k.pin.position.set(-k.bw / 2 - .005, 0, .002 - sag);
-  const uv = k.geo.attributes.uv;
-  for (let i = 0; i <= LIFT; i++) for (const row of [0, 1]) uv.setX(row * (LIFT + 1) + i, ease(i / LIFT));
-  uv.needsUpdate = true;
+  for (const {attributes:{uv}} of [k.geo, k.inner.geometry]) {
+    for (let i = 0; i <= LIFT; i++) for (const row of [0, 1]) uv.setX(row * (LIFT + 1) + i, ease(i / LIFT));
+    uv.needsUpdate = true;
+  }
 }
 const hint = () => { document.body.classList.toggle('front', table.on || !(book.sheet || book.wall) || !zoomed); document.body.classList.toggle('told', !table.on && !!book.about && !zoomed); document.body.style.setProperty('--foot', document.querySelector('footer').offsetHeight + 'px'); };
 function setTable(on) {
@@ -1823,7 +1842,8 @@ function frameTable(dt) {
       return;
     }
     const rest = k.b.ajar || .02, open = go(Math.max(k.lift, .02), free && !taken ? Math.max(rest, lerp(.3, .16, kg)) : rest, slow);
-    if (open !== k.lift) curl(k, k.lift = open);
+    const peek = go(k.peek, free && !taken ? 1 : 0, calm ? 1 : slow * .5);  // 指到就稍微翻開，看到一點內頁；移開慢慢闔上
+    if (open !== k.lift || peek !== k.peek) curl(k, k.lift = open, k.peek = peek);
   });
   // 相機從桌子前方斜斜往下看，退到所有書都進畫面
   const tilt = .62, x = Math.max(...rowsW) / 2 - .1, y = total / 2 - .1;
