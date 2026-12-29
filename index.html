@@ -109,8 +109,8 @@ const BOOKS = [
   {id:'cal', paid:true, name:'日曆', en:'Calendar, WANG, RU-XUAN', year:2023, wall:367,
     about:["Commissioning: Calendar＿WANG, RU‑XUAN Solo Exhibition '5th Floor, No.18' work", '2023｜Print on paper (367p)｜36×25cm']},
   {id:'le', puffy:0.95, name:'關於髒掉的檸檬黃色', en:'About dirty (mistake) lemon yellow', year:2021, pages:20},
-  // dye：[封面, 外側內頁, 外側有幾張]，中間那幾張是白紙
-  {id:'rc', own:true, clean:true, dye:['#f3eddd', '#f1f3bd', 8], name:'我坐在搖椅上', en:"I'm sitting in a rocking chair", year:2020, pages:64, w:.75, h:1.5, glue:true, peek:'05', wideText:true,
+  // dye：[封面, 內頁] 的紙色；內頁和四本小手冊一樣是白道林
+  {id:'rc', own:true, clean:true, dye:['#f3eddd', '#fdfaf1'], name:'我坐在搖椅上', en:"I'm sitting in a rocking chair", year:2020, pages:64, w:.75, h:1.5, glue:true, peek:'05', wideText:true,
     about:["I'm sitting in a rocking chair", 'Poetry Zine', '2020｜Print on paper｜60p｜7.5×15cm｜Edition of about 25', '', 'A pocket book of Czech poems found at a bookstall, “Sedím v houpací židli” by Jaroslav Pospíšil, translated with Google’s photo translation.']},
 ];
 const W = .9, H = 1.5;            // 9 × 15 cm
@@ -432,7 +432,7 @@ for (const k in STOCK) if (k !== 'cover') STOCK[k].t *= (THICK - 2 * COVER) / .0
 const sheets = b => b.solo ? b.pages : b.pages / 2 + (b.own ? 0 : 2);  // 幾張紙，連封面封底
 const MILK = '#fefcf6', WHITE = {cover:{t:.0035, bend:.5, tone:MILK}, page:{t:.0018, bend:1, tone:MILK}};  // 膠裝作品集：白紙裡只有一滴滴米色，整本約 0.6 公分
 const coverOf = b => b.clean ? WHITE.cover.t : COVER, thickOf = b => b.solo ? sheets(b) * WHITE.page.t : b.clean ? 2 * WHITE.cover.t + (sheets(b) - 2) * WHITE.page.t : THICK, roundOf = b => b.glue && !b.clean ? ROUND : 0;
-const hue = (b, i) => b.dye && (i === 0 || i === sheets(b) - 1 ? b.dye[0] : i <= b.dye[2] || i >= sheets(b) - 1 - b.dye[2] ? b.dye[1] : null);
+const hue = (b, i) => b.dye && (i === 0 || i === sheets(b) - 1 ? b.dye[0] : b.dye[1]);
 function stock(b, i) {
   if (b.solo) return WHITE.page;
   if (b.clean) return i === 0 || i === sheets(b) - 1 ? WHITE.cover : WHITE.page;
@@ -449,9 +449,9 @@ function cuts(n, w, h, r, near = 1) {  // near > 1：靠書背切密一點，書
   }
   return {sk, hs};
 }
-function sheetGeo(n, w, h, c) {
-  const g = new THREE.PlaneGeometry(w, h, n, 1), uv = g.attributes.uv;
-  c.sk.forEach((s, k) => { uv.setXY(k, s, .5 + c.hs[k] / h); uv.setXY(n + 1 + k, s, .5 - c.hs[k] / h); });
+function sheetGeo(n, w, h, c, rows = 1) {
+  const g = new THREE.PlaneGeometry(w, h, n, rows), uv = g.attributes.uv;
+  c.sk.forEach((s, k) => { for (let r = 0; r <= rows; r++) uv.setXY(r * (n + 1) + k, s, .5 + c.hs[k] / h * (1 - 2 * r / rows)); });
   return g;
 }
 // 沿著剖面線鋪一張紙，off 是往正面那一側墊高多少
@@ -465,12 +465,67 @@ function lay(geo, n, hs, xs, zs, as, off = 0) {
   pos.needsUpdate = nor.needsUpdate = true;
   geo.boundingSphere = null; geo.boundingBox = null;
 }
+// 正在翻的紙：從上到下 BANDS + 1 條剖面線，每一條走得快慢不同，整張就斜斜地扭過來。
+// 上下兩條離得越開，中間的紙就越往內收，紙才不會被拉長。faces 是要寫的面和它墊高多少，rim 是側面
+const BANDS = 12, skin = {p:null, n:null, plain:null};
+function drape(faces, n, hs, sets, rim, t = 0) {
+  const w = n + 1, many = w * (BANDS + 1), P = skin.p ??= new Float32Array(many * 3), Q = skin.n ??= new Float32Array(many * 3), mid = BANDS / 2, flat = sets.length === 1;
+  if (!skin.plain) { const I = []; for (let k = 0; k < n; k++) { const b = BANDS * w + k; I.push(k, b, k + 1, b, b + 1, k + 1); } skin.plain = new THREE.BufferAttribute(new Uint16Array(I), 1); }
+  for (const [geo] of faces) { const want = flat ? skin.plain : geo.userData.full ??= geo.index; geo.userData.full ??= geo.index; if (geo.index !== want) geo.setIndex(want); }
+  if (flat && !rim) {  // 沒在翻的紙：只用最上和最下兩條，省很多力氣
+    const {xs, zs, as} = sets[0];
+    for (const [geo, off] of faces) {
+      const {position, normal} = geo.attributes, A = position.array, B = normal.array;
+      for (let k = 0; k <= n; k++) { const o = off[k] ?? off, d = -Math.sin(as[k]), c = Math.cos(as[k]); for (const r of [0, BANDS]) { const v = (r * w + k) * 3; A[v] = xs[k] + d * o; A[v + 1] = r ? -hs[k] : hs[k]; A[v + 2] = zs[k] + c * o; B[v] = d; B[v + 1] = 0; B[v + 2] = c; } }
+      position.needsUpdate = normal.needsUpdate = true; geo.boundingSphere = null; geo.boundingBox = null;
+    }
+    return;
+  }
+  for (let k = 0; k <= n; k++) {
+    const step = 2 * hs[k] / BANDS;
+    for (let r = 0; r <= BANDS; r++) { const v = (r * w + k) * 3, l = sets[flat ? 0 : r]; P[v] = l.xs[k]; P[v + 1] = hs[k] * (1 - 2 * r / BANDS); P[v + 2] = l.zs[k]; }
+    if (!flat) for (const way of [-1, 1]) for (let r = mid + way; r >= 0 && r <= BANDS; r += way) {
+      const v = (r * w + k) * 3, u = v - way * w * 3, dx = P[v] - P[u], dz = P[v + 2] - P[u + 2];
+      P[v + 1] = P[u + 1] - way * Math.sqrt(Math.max(step * step * .5, step * step - dx * dx - dz * dz));
+    }
+  }
+  for (let r = 0; r <= BANDS; r++) for (let k = 0; k <= n; k++) {
+    const v = (r * w + k) * 3, a = sets[flat ? 0 : r].as[k], c = Math.cos(a), d = Math.sin(a);
+    if (flat) { Q[v] = -d; Q[v + 1] = 0; Q[v + 2] = c; continue; }
+    const u = (Math.max(0, r - 1) * w + k) * 3, b = (Math.min(BANDS, r + 1) * w + k) * 3, x = P[u] - P[b], y = P[u + 1] - P[b + 1], z = P[u + 2] - P[b + 2];
+    const X = -d * y, Y = d * x - c * z, Z = c * y, m = Math.hypot(X, Y, Z) || 1;
+    Q[v] = X / m; Q[v + 1] = Y / m; Q[v + 2] = Z / m;
+  }
+  for (const [geo, off] of faces) {
+    const {position, normal} = geo.attributes, A = position.array;
+    for (let r = 0, v = 0; r <= BANDS; r++) for (let k = 0; k <= n; k++, v += 3) { const o = off[k] ?? off; A[v] = P[v] + Q[v] * o; A[v + 1] = P[v + 1] + Q[v + 1] * o; A[v + 2] = P[v + 2] + Q[v + 2] * o; }
+    normal.array.set(Q);
+    position.needsUpdate = normal.needsUpdate = true; geo.boundingSphere = null; geo.boundingBox = null;
+  }
+  if (rim) {
+    const {position:pos, normal:nor} = rim.attributes, put = (i, v, o, x, y, z) => { pos.setXYZ(i, P[v] + Q[v] * o, P[v + 1] + Q[v + 1] * o, P[v + 2] + Q[v + 2] * o); nor.setXYZ(i, x, y, z); };
+    for (const e of [0, 1]) for (let k = 0; k <= n; k++) for (const o of [0, 1]) put(w * 2 * e + k * 2 + o, (e * BANDS * w + k) * 3, (o - .5) * t, 0, e ? -1 : 1, 0);
+    for (let r = 0; r <= BANDS; r++) for (const o of [0, 1]) { const a = sets[flat ? 0 : r].as[n]; put(w * 4 + r * 2 + o, (r * w + n) * 3, (o - .5) * t, Math.cos(a), 0, Math.sin(a)); }
+    pos.needsUpdate = nor.needsUpdate = true;
+  }
+}
+// 翻頁：一個角先被拿起來，書口跟上，書背和另一個角最後才到；翻到一半時書口因為空氣慢一點點，剖面就成了 S 型。
+// flip.way：這次往後翻還是往前翻；flip.low：從下面的角（1）還是上面的角（-1）拿起。同時在翻的紙走同樣的路，才不會互相穿過
+const flip = {way:1, low:1};
+function lead(p, s, v, lag, twist) {
+  const most = Math.max(lag, twist);  // twist 不能比 lag 大，書背永遠最後到，紙才不會在書背旁邊起皺
+  const q = flip.way > 0 ? p : 1 - p, far = flip.low > 0 ? v : 1 - v, tip = clamp((s - .55) / .45, 0, 1), drag = twist * .8 * tip * tip * Math.sin(Math.PI * q) ** 2;
+  const a = smooth(clamp(q * (1 + most) - lag * (1 - s) - twist * far * s - drag, 0, 1));
+  return flip.way > 0 ? a : 1 - a;
+}
+const limp = l => book.solo ? [.34, .14] : book.glue ? [LIMP * l.bend, (book.clean ? .26 : .15) * l.bend] : [.45 * l.bend, .28 * l.bend];
+const turning = l => l.p > 0 && l.p < 1;
 // 厚紙的三道切邊：上、下、書口
-function rimGeo(n) {
-  const g = new THREE.BufferGeometry(), c = (n + 1) * 4 + 4, idx = [];
+function rimGeo(n, rows = 1) {
+  const g = new THREE.BufferGeometry(), c = (n + 1) * 4 + (rows + 1) * 2, idx = [];
   for (const a of ['position', 'normal']) g.setAttribute(a, new THREE.BufferAttribute(new Float32Array(c * 3), 3));
   for (const e of [0, (n + 1) * 2]) for (let k = 0; k < n; k++) { const v = e + k * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
-  const v = (n + 1) * 4; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+  for (let r = 0; r < rows; r++) { const v = (n + 1) * 4 + r * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
   g.setIndex(idx);
   return g;
 }
@@ -566,7 +621,7 @@ function layBlock(lines) {
 }
 function makeLeaf(i) {
   // 書溝：靠近中線慢慢暗下去，最裡面一條細而深的線
-  const cut = cuts(SEG, bw, bh, roundOf(book), book.glue ? 1.6 : 2), geo = sheetGeo(SEG, bw, bh, cut), last = sheets(book) - 1, cover = book.glue && !book.solo && (i === 0 || i === last);
+  const cut = cuts(SEG, bw, bh, roundOf(book), book.glue ? 1.6 : 2), geo = sheetGeo(SEG, bw, bh, cut, BANDS), last = sheets(book) - 1, cover = book.glue && !book.solo && (i === 0 || i === last);
   const kind = stock(book, i), fly = book.fly?.[i], wrap = !book.glue && kind.t > SHEET, thick = cover || fly || wrap;
   const base = {...PULP, shadowSide:THREE.DoubleSide, color:hue(book, i) || kind.tone, ...(book.trace?.includes(i) && VELLUM), ...(wrap && !book.own && COTTON)};
   const mat = s => new THREE.MeshStandardMaterial({...base, side:s, map:blank});
@@ -577,22 +632,22 @@ function makeLeaf(i) {
   } else { fm = mat(THREE.FrontSide); bm = mat(THREE.BackSide); }
   if (kind === STOCK.trace) (book.verso.includes(i) ? fm : bm).opacity = .74;  // 沒印字的那一面看起來比較不透明
   const seeOn = {value:0};
-  if (kind === STOCK.trace) { sheer(fm, seeOn); sheer(bm, seeOn); geo.setAttribute('far', new THREE.Float32BufferAttribute(2 * (SEG + 1), 1)); }
+  if (kind === STOCK.trace) { sheer(fm, seeOn); sheer(bm, seeOn); geo.setAttribute('far', new THREE.Float32BufferAttribute((BANDS + 1) * (SEG + 1), 1)); }
   const geoB = thick ? geo.clone() : geo, tones = [], deep = cut.sk.map(s => { const d = s * bw; return .34 * Math.exp(-d / .014) + .13 * Math.exp(-d / .11); });
-  for (const row of [0, 1]) for (const d of deep) tones.push(1 - d, 1 - d * 1.05, 1 - d * 1.12);
+  for (let row = 0; row <= BANDS; row++) for (const d of deep) tones.push(1 - d, 1 - d * 1.05, 1 - d * 1.12);
   const outer = i === 0 ? geo : i === last ? geoB : null;
   for (const [g, m] of [[geo, fm], [geoB, bm]]) if (g !== outer) { g.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3)); m.vertexColors = true; }
   const front = new THREE.Mesh(geo, fm), back = new THREE.Mesh(geoB, bm);
   let rim = null;
   if (book.glue || wrap) {  // 每張紙都有側面，書口才是一疊實實在在的紙
-    rim = new THREE.Mesh(rimGeo(SEG), new THREE.MeshStandardMaterial({color:fly || hue(book, i) || (cover || wrap ? kind.tone : kind === STOCK.trace ? '#e3e6e6' : book.clean ? '#f1ede3' : i % 2 ? '#e4dfd5' : '#d6d1c6'), roughness:1, side:THREE.DoubleSide}));
+    rim = new THREE.Mesh(rimGeo(SEG, BANDS), new THREE.MeshStandardMaterial({color:fly || hue(book, i) || (cover || wrap ? kind.tone : kind === STOCK.trace ? '#e3e6e6' : book.clean ? '#f1ede3' : i % 2 ? '#e4dfd5' : '#d6d1c6'), roughness:1, side:THREE.DoubleSide}));
     rim.castShadow = !!thick; rim.frustumCulled = false; body.add(rim);
   }
   if (!book.glue && !book.own) for (const m of [fm, bm]) shine(m, .2, 'paper');  // 字是噴墨，微微亮
   for (const m of [front, back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.leaf = i; body.add(m); }
   const l = {...cut, trim:cut.hs, geo, geoB, rim, t:kind.t, thick:!!thick, bend:kind.bend, front, back, p:0, cover, trace:!!base.transparent, seeOn, tone:new THREE.Color(cover && !book.clean ? PAPER : base.color), more:[], f:0, fTo:0};
   if (book.folds?.includes(i)) for (const [n, w] of [[3, bw * FLAP]]) {
-    const geo = new THREE.PlaneGeometry(w, bh, SEG, 1);
+    const geo = new THREE.PlaneGeometry(w, bh, SEG, BANDS);
     const pair = [mat(THREE.FrontSide), mat(THREE.BackSide)].map(m => {
       const k = new THREE.Mesh(geo, m);
       k.receiveShadow = true; k.frustumCulled = false; k.userData.leaf = i; body.add(k);
@@ -711,19 +766,20 @@ function puff(T, open) {
 // 單面印、上緣膠裝：翻過去的那張繞過上緣，收到整本的最後面，所以前面永遠只有一頁，整本一樣厚
 function shapePad() {
   const N = leaves.length, t = leaves[0].t, S = N * t, T = leaves.reduce((a, l) => a + l.p, 0);
-  const lines = leaves.map((l, i) => {
+  const lineOf = (l, i, v = .5) => {
     const q = smooth(l.p), front = S / 2 - (i + .5 - T) * t, behind = S / 2 - (N - T + i + .5) * t;
     const deep = lerp(i - T, N - T + i, smooth(clamp((l.p - .3) / .4, 0, 1))), air = (N / 2 - deep) * .0011 + ((i * 7 % 5) / 4 - .5) * .0016;  // 只有上緣黏著，越往下紙越鬆，中間有一點點空氣
-    const root = lerp(Math.min(front, S / 2 - t / 2), Math.max(behind, t / 2 - S / 2), smooth(clamp((l.p - .3) / .4, 0, 1))), over = Math.sin(Math.PI * q);
-    const fan = 1 + .005 * ((i * 13 % 7) / 6 - .5), xs = [], zs = [], as = []; let x = -.012 * over, z = root;
+    const [lag, twist] = limp(l), from = lerp(Math.min(front, S / 2 - t / 2), Math.max(behind, t / 2 - S / 2), smooth(clamp((l.p - .3) / .4, 0, 1))), over = Math.sin(Math.PI * q);
+    const fan = 1 + .005 * ((i * 13 % 7) / 6 - .5), xs = [], zs = [], as = []; let x = -.012 * over, z = from;
     for (let k = 0; k <= SEG; k++) {
-      const s = l.sk[k], lag = .34, a = 2 * Math.PI * smooth(clamp(l.p * (1 + lag) - lag * (1 - s), 0, 1)), ease = Math.min(1, s * bw / .16);  // 紙的下緣先被拿起來，靠近膠的地方最後才彎
+      const s = l.sk[k], a = 2 * Math.PI * lead(l.p, s, v, lag, twist);  // 紙的下緣先被拿起來，靠近膠的地方最後才彎
       if (k) { const d = (s - l.sk[k - 1]) * bw; x += Math.cos(a) * d; z += Math.sin(a) * d; }
       xs.push(x * fan); zs.push(z + air * s * s * (1 - over)); as.push(a);
     }
     return {xs, zs, as};
-  });
-  leaves.forEach((l, i) => { const {xs, zs, as} = lines[i]; lay(l.geo, SEG, l.hs, xs, zs, as, 0); rimLay(l.rim.geometry, SEG, l.hs, xs, zs, as, l.t); });
+  };
+  const lines = leaves.map((l, i) => lineOf(l, i));
+  leaves.forEach((l, i) => drape([[l.geo, 0]], SEG, l.hs, turning(l) ? Array.from({length:BANDS + 1}, (_, r) => lineOf(l, i, 1 - r / BANDS)) : [lines[i]], turning(l) ? l.rim.geometry : null, l.t));
   layBlock(lines);
   backbone.position.set(-.001, 0, 0); backbone.scale.set(S + .001, bh, 1); backbone.rotation.y = Math.PI / 2;
   body.rotation.z = -Math.PI / 2; body.position.set(0, bw / 2, 0);
@@ -739,7 +795,7 @@ function shape() {
   const at = leaves.map(l => { const t = l.t + (glue && l.thick ? .0014 : 0); return (S += t) - t / 2; });  // 厚紙的兩面多留一點點空隙
   const cutAt = Math.min(N - 1, Math.floor(T)), split = T >= N ? S : at[cutAt] + (T - cutAt - .5) * leaves[cutAt].t;
   const [airR, airL] = glue ? puff(T, open) : [];
-  const lines = leaves.map((l, i) => {
+  const lineOf = (l, i, v = .5) => {
     const z0 = lerp(S - at[i], at[i], smooth(clamp((l.p - .15) / .7, 0, 1))) - S / 2;
     // 攤開時，越底下的紙露出越多一點，書口才會像真的書那樣一層一層
     const under = lerp(Math.max(0, i - T), Math.max(0, T - 1 - i), l.p);
@@ -757,11 +813,10 @@ function shape() {
     if (glue && l.cover) { const own = i ? restR : restL; mids.forEach((s, k) => { own[k] -= (book.clean ? .08 : 1) * open * smooth(clamp((s * bw - GLUED) / .3, 0, 1)) * (.05 + .16 * Math.max(0, own[k])); }); }
     const xs = [], zs = [], as = [];
     let x = 0, z = 0;
-    const lag = (glue ? LIMP : .45) * l.bend;  // 挺的紙整張一起翻，不太彎
+    const [lag, twist] = limp(l);  // 挺的紙整張一起翻，不太彎
     for (let k = 0; k <= SEG; k++) {
       const s = l.sk[k];
-      const lead = smooth(clamp(l.p * (1 + lag) - lag * (1 - s), 0, 1));  // 紙的外緣先走，書背後到
-      const a = lerp(restR[k], Math.PI - restL[k], lead);
+      const a = lerp(restR[k], Math.PI - restL[k], lead(l.p, s, v, lag, twist));
       if (k) { const d = (s - l.sk[k - 1]) * bw; x += Math.cos(a) * d; z += Math.sin(a) * d; }
       xs.push(x * fan + root); zs.push(z + (glue ? foot : z0 * open)); as.push(a);
     }
@@ -770,14 +825,15 @@ function shape() {
       for (let k = 0; k <= SEG; k++) xs[k] = root + (xs[k] - root) * (Math.abs(xs[SEG] - root) > bw * .8 ? k0 : 1);
     }
     return {xs, zs, as};
-  });
+  };
+  // sets：從上到下每一條的剖面。沒在翻的紙上下都一樣，共用同一條
+  const lines = leaves.map((l, i) => lineOf(l, i)), sets = leaves.some(turning) ? Array.from({length:BANDS + 1}, (_, r) => leaves.map((l, i) => turning(l) ? lineOf(l, i, 1 - r / BANDS) : lines[i])) : [lines];
   // 紙不能穿過紙：從最底下那張往上，一張張確認都在下面那張的上方，翻到一半、快要疊上去的時候也一樣
   const BIN = 220, wide = bw * 1.1;
-  for (const way of [1, -1]) {  // 右邊那疊、左邊那疊
-    const top = new Float32Array(BIN + 1).fill(-9);
-    let under = 0, thick = false;
+  const settle = (lines, way, top, under, thick, many) => {  // many：正在翻的那幾張，還是底下沒在動的
     for (let n = 0; n < N; n++) {
-      const i = way > 0 ? N - 1 - n : n, l = leaves[i], {xs, zs} = lines[i], gap = (under + leaves[i].t) / 2 + (leaves[i].thick || thick ? .0005 : 0);
+      const i = way > 0 ? N - 1 - n : n, l = leaves[i]; if (turning(l) !== many) continue;
+      const {xs, zs} = lines[i], gap = (under + leaves[i].t) / 2 + (leaves[i].thick || thick ? .0005 : 0);
       under = leaves[i].t; thick = leaves[i].thick;
       let from = -1, to = -1;  // 落在這一邊、還沒往回捲的那一段
       for (let k = 0; k <= SEG; k++) {
@@ -796,51 +852,61 @@ function shape() {
       const end = Math.ceil(xs[to] * way / wide * BIN); if (end <= BIN && xs[to] * way > bw * .5) top[end] = Math.max(top[end], zs[to]);
       if (from < SEG) top[Math.floor(xs[from] * way / wide * BIN)] = Math.max(top[Math.floor(xs[from] * way / wide * BIN)], zs[from]);
     }
+    return [top, under, thick];
+  };
+  for (const way of [1, -1]) {  // 右邊那疊、左邊那疊：不動的先疊好，每一條剖面再各自疊上正在翻的紙
+    const [top, under, thick] = settle(lines, way, new Float32Array(BIN + 1).fill(-9), 0, false, false);
+    if (sets.length > 1) for (const q of sets) settle(q, way, top.slice(), under, thick, true);
   }
   leaves.forEach((l, i) => {
-    const {xs, zs, as} = lines[i];
-    if (l.trace && l.p > 0 && l.p < 1) {  // 這張描圖紙的每一處，離底下那一頁多遠
+    const mine = turning(l) ? sets.map(q => q[i]) : [lines[i]];
+    if (l.trace && turning(l)) {  // 這張描圖紙的每一處，離底下那一頁多遠
       const far = l.geo.attributes.far;
-      for (let k = 0; k <= SEG; k++) {
-        const q = lines[xs[k] > 0 ? i + 1 : i - 1]; let d = 0;
-        if (q) { let j = 1; while (j < SEG && Math.abs(q.xs[j]) < Math.abs(xs[k])) j++; d = Math.max(0, zs[k] - q.zs[j] - .004); }
-        far.setX(k, d); far.setX(k + SEG + 1, d);
-      }
+      sets.forEach((lines, r) => {
+        const {xs, zs} = lines[i];
+        for (let k = 0; k <= SEG; k++) {
+          const q = lines[xs[k] > 0 ? i + 1 : i - 1]; let d = 0;
+          if (q) { let j = 1; while (j < SEG && Math.abs(q.xs[j]) < Math.abs(xs[k])) j++; d = Math.max(0, zs[k] - q.zs[j] - .004); }
+          far.setX(r * (SEG + 1) + k, d);
+        }
+      });
       far.needsUpdate = true;
     }
-    if (l.f) for (let k = 0; k <= SEG; k++) zs[k] += Math.min(1, l.f) * (.012 * smooth(l.sk[k]) + .03 * Math.sin(Math.PI * smooth(l.sk[k])));  // 拉開的拉頁浮在下一頁上面一點點
-    for (let k = 0; k <= SEG; k++) {
-      const p = Math.max(0, k - 1), n = Math.min(SEG, k + 1);
-      as[k] = Math.atan2(zs[n] - zs[p], xs[n] - xs[p]);
-      if (as[k] < -Math.PI / 2) as[k] += 2 * Math.PI;
+    for (const {xs, zs, as} of mine) {
+      if (l.f) for (let k = 0; k <= SEG; k++) zs[k] += Math.min(1, l.f) * (.012 * smooth(l.sk[k]) + .03 * Math.sin(Math.PI * smooth(l.sk[k])));  // 拉開的拉頁浮在下一頁上面一點點
+      for (let k = 0; k <= SEG; k++) {
+        const p = Math.max(0, k - 1), n = Math.min(SEG, k + 1);
+        as[k] = Math.atan2(zs[n] - zs[p], xs[n] - xs[p]);
+        if (as[k] < -Math.PI / 2) as[k] += 2 * Math.PI;
+      }
     }
     const bare = l.more.length ? Math.max(1 - l.p, 0) * leaves[i - 1].p : 0;  // 拉頁露出來時，折回來的那一折在最上面
     if (l.more.length) l.hs = bare > .01 ? l.trim.map(() => bh / 2) : l.trim;  // 收在書裡時角跟著整本書是圓的
     const tier = l.more.length ? .0004 : 0;  // 拉頁收著時是兩層
-    lay(l.geo, SEG, l.hs, xs, zs, as, l.thick ? l.t / 2 : -tier);
-    if (l.thick) lay(l.geoB, SEG, l.hs, xs, zs, as, -l.t / 2);
-    if (l.rim) { rimLay(l.rim.geometry, SEG, l.hs, xs, zs, as, l.t); }
+    drape(l.thick ? [[l.geo, l.t / 2], [l.geoB, -l.t / 2]] : [[l.geo, -tier]], SEG, l.hs, mine, !glue || l.cover || turning(l) ? l.rim?.geometry : null, l.t);
     // 拉頁：第三折平常往回折，蓋在右頁上；翻開後還留著紙的弧度和折過的痕跡
-    let was = {xs, zs, as};
+    let was = mine;
     l.more.forEach((q, n) => {
-      const qx = [], qz = [], qa = [];
-      let x = was.xs[SEG], z = was.zs[SEG];
-      const end = was.as[SEG], ends = [];
-      const turned = s => {
-        const home = 1 - s * q.w / (n ? l.more[0].w : bw);
-        let at = 0, t = 0;
-        if (n) { at = Math.floor(home * SEG); t = home * SEG - at; } else { while (at < SEG - 1 && l.sk[at + 1] <= home) at++; t = (home - l.sk[at]) / (l.sk[at + 1] - l.sk[at]); }
-        const shut = 1 - smooth(clamp((l.f - n) * 1.45 - .45 * s, 0, 1));  // 外緣慢一點點，紙才會彎
-        return [lerp(lerp(end + .1, 0, smooth(s)) + .2 - .52 * s + .1 * s * s, lerp(was.as[at], was.as[Math.min(SEG, at + 1)], t) + Math.PI, shut), shut];
-      };
-      for (let k = 0; k <= SEG; k++) {
-        const [a, shut] = turned(k / SEG);
-        ends.push(shut);
-        if (k) { const [b] = turned((k - .5) / SEG); x += Math.cos(b) * q.w / SEG; z += Math.sin(b) * q.w / SEG; }
-        qx.push(x); qz.push(z); qa.push(a);
-      }
-      lay(q.geo, SEG, l.hs, qx, qz, qa, qa.map((_, k) => lerp(-tier, lerp(tier, -tier - .003 * bare, Math.min(1, k / 2)), ends[k])));
-      was = {xs:qx, zs:qz, as:qa};
+      const ends = [];
+      was = was.map(was => {
+        const qx = [], qz = [], qa = [], end = was.as[SEG];
+        let x = was.xs[SEG], z = was.zs[SEG];
+        const turned = s => {
+          const home = 1 - s * q.w / (n ? l.more[0].w : bw);
+          let at = 0, t = 0;
+          if (n) { at = Math.floor(home * SEG); t = home * SEG - at; } else { while (at < SEG - 1 && l.sk[at + 1] <= home) at++; t = (home - l.sk[at]) / (l.sk[at + 1] - l.sk[at]); }
+          const shut = 1 - smooth(clamp((l.f - n) * 1.45 - .45 * s, 0, 1));  // 外緣慢一點點，紙才會彎
+          return [lerp(lerp(end + .1, 0, smooth(s)) + .2 - .52 * s + .1 * s * s, lerp(was.as[at], was.as[Math.min(SEG, at + 1)], t) + Math.PI, shut), shut];
+        };
+        for (let k = 0; k <= SEG; k++) {
+          const [a, shut] = turned(k / SEG);
+          ends[k] = shut;
+          if (k) { const [b] = turned((k - .5) / SEG); x += Math.cos(b) * q.w / SEG; z += Math.sin(b) * q.w / SEG; }
+          qx.push(x); qz.push(z); qa.push(a);
+        }
+        return {xs:qx, zs:qz, as:qa};
+      });
+      drape([[q.geo, ends.map((e, k) => lerp(-tier, lerp(tier, -tier - .003 * bare, Math.min(1, k / 2)), e))]], SEG, l.hs, was);
     });
   });
   if (glue) {  // 書背：連著封面和封底的那一條
@@ -909,7 +975,7 @@ function makeSheet() {
   const photos = PHOTOS.map((p, n) => {
     const mat = sheen(slick({shadowSide:THREE.DoubleSide})), white = slick({side:THREE.BackSide});
     // 塞著的時候四個角藏在紙後面，拿出來就是完整的長方形。切成細格，紙才彎得起來
-    const geo = new THREE.PlaneGeometry(1, 1, COLS, ROWS);
+    const geo = new THREE.PlaneGeometry(1, 1, COLS, BANDS);
     const mesh = add(geo, mat);
     add(geo, white, mesh).receiveShadow = false;
     shot(`books/bs/${n + 1}.webp`, mat);
@@ -1928,7 +1994,8 @@ function frame(dt) {
   if (book.sheet) return frameSheet(dt);
   if (book.wall) return frameWall(dt);
   let moving = false;
-  const step = dt / (book.solo ? 1.15 : .85);  // 翻頁是這件作品本身，系統關掉動畫時也保留
+  if (!leaves.some(turning) && !held) { const i = leaves.findIndex((l, i) => l.p !== (i < target ? 1 : 0)); if (i >= 0) { flip.way = i < target ? 1 : -1; flip.low = 1; } }
+  const step = dt / (book.solo ? 1.35 : 1.15);  // 翻頁是這件作品本身，系統關掉動畫時也保留
   const facesUp = Math.cos(yaw) * Math.cos(pitch) > 0;
   leaves.forEach((l, i) => {
     const want = i < target ? 1 : 0;
@@ -1941,7 +2008,9 @@ function frame(dt) {
       if (l.p !== held.p) moving = true;
       return;
     }
-    if (l.p !== want && l.f < .4) { l.ease = Math.min(1, (l.ease ?? 1) + dt * 3); const go = step * smooth(l.ease); l.p = want > l.p ? Math.min(1, l.p + go) : Math.max(0, l.p - go); moving = true; }
+    if (l.p !== want && l.f < .4) { l.ease = Math.min(1, (l.ease ?? 1) + dt * 3); const go = step * smooth(l.ease); 
+      const ahead = leaves[want ? i - 1 : i + 1], room = ahead && ahead.p !== want ? .15 : 0;  // 前一張還在翻：隔一小段再跟上，厚薄不同的紙才不會穿過去
+      l.p = want > l.p ? Math.max(l.p, Math.min(1, l.p + go, room ? ahead.p - room : 1)) : Math.min(l.p, Math.max(0, l.p - go, room ? ahead.p + room : 0)); moving = true; }
   });
   veil.leaf = null;
   if (book.trace) {
@@ -2181,6 +2250,7 @@ function seize(e) {  // 開始拖的那一刻，看方向決定是翻頁、拉�
     if (i < 0 || i >= N) return 'spin';
     for (const q of leaves) q.fTo = 0;
     hand.i = i; hand.s = clamp(Math.hypot(hand.x, held ? leaves[i].geo.attributes.position.getZ(SEG) * .5 : 0) / bw, .35, 1);
+    if (!leaves.some(turning)) { flip.way = leaves[i].p < .5 ? 1 : -1; flip.low = hand.y > bh * .12 ? -1 : 1; }  // 抓哪個角，就從哪個角翻起
     held = {i, p:leaves[i].p}; hand.leaf = true;
   }
   hand.mode = hand.leaf ? 'leaf' : 'fold';
@@ -2192,8 +2262,8 @@ function spotOf(p) {  // 這一頁翻到 p 的時候，抓著的那一點在畫�
   const l = leaves[hand.i], n = 14, r = canvas.getBoundingClientRect(), T = leaves.reduce((a, l) => a + l.p, 0) - l.p + (hand.leaf ? p : l.p), N = leaves.length;
   let x = 0, z = 0, w = bw;
   if (hand.leaf) {
-    const lag = (book.glue ? .17 : .45) * l.bend;
-    for (let k = 0; k < n; k++) { const a = Math.PI * smooth(clamp(p * (1 + lag) - lag * (1 - (k + .5) / n * hand.s), 0, 1)); x += Math.cos(a); z += Math.sin(a); }
+    const [lag, twist] = limp(l), v = clamp(.5 + hand.y / bh, 0, 1);
+    for (let k = 0; k < n; k++) { const a = Math.PI * lead(p, (k + .5) / n * hand.s, v, lag, twist); x += Math.cos(a); z += Math.sin(a); }
   } else {
     w = l.more[0].w;
     for (let k = 0; k < n; k++) { const a = Math.PI * (1 - smooth(clamp(p * 1.45 - .45 * (k + .5) / n * hand.s, 0, 1))); x += Math.cos(a); z += Math.sin(a); }
