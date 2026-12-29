@@ -31,7 +31,8 @@ footer{padding:0 16px 40px;display:flex;flex-wrap:wrap;gap:6px 10px;justify-cont
 #where{min-width:7.5em;text-align:center;font-variant-numeric:tabular-nums}
 #month,#back,#lamp,#about{display:none}.wall :is(#month,#back,#lamp){display:block}#month[hidden]{display:none!important}#back:disabled{opacity:.35;cursor:default}.wall footer{padding-top:20px;padding-bottom:24px}.told #about{display:block}
 #about{color:var(--soft);opacity:.72;flex-basis:100%;grid-column:1/-1;text-align:center;font-size:11px;line-height:1.5;margin:0;white-space:pre-line}
-@media(min-width:900px){#about{position:absolute;left:20px;bottom:24px;max-width:290px;text-align:left}.embed #about{left:16px}#about.long{max-width:min(350px,36vw)}}
+@media(max-width:899px){#about.long{max-height:132px;overflow:auto}}
+@media(min-width:900px){#about{position:absolute;left:20px;bottom:24px;max-width:290px;text-align:left}.embed #about{left:16px}#about.long{max-width:min(var(--say,350px),36vw)}}
 .wall:not(.front) canvas{-webkit-mask-image:linear-gradient(#000 calc(100% - var(--foot) - 14px),transparent calc(100% - var(--foot)));mask-image:linear-gradient(#000 calc(100% - var(--foot) - 14px),transparent calc(100% - var(--foot)))}
 /* 日曆掛的牆，照鏡頭的角度擺（walls()）。白天是純白素面；晚上是天花板嵌燈的紅光（#lamps） */
 #wall{position:fixed;inset:0;z-index:-1;display:none;overflow:hidden;background:#fff;transition:background .8s}.night #wall{background:#2c0106}
@@ -97,8 +98,11 @@ const BOOKS = [
   // rev：頁圖換過就加一，瀏覽器才不會拿到舊的。own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
   {id:'pf', own:true, clean:true, name:'作品集', en:'Portfolio', year:2026, pages:64, w:1.48, h:2.1, glue:true, peek:'13', tilt:[.07, -.02]},
   {id:'wp', puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
-  {id:'ph', rev:'?2', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2025, pages:36, w:1.05, h:1.48, tilt:[-.06, -.03], ajar:.09, peek:'09', bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
+  {id:'ph', rev:'?2', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2025, pages:36, w:1.05, h:1.48, tilt:[-.06, -.03], ajar:.09, peek:'09', wideText:true, bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
     about:['Wrapping Paper', 'Photo Books', '2025｜Print on paper｜36p｜A6 10.5×14.8cm｜First edition', '', 'A photo book of flowers at home, made from flower shop leftovers. About a year and a half of leftovers from working at a flower shop.']},
+  // solo：上緣膠裝、只印單面，一張一張往上翻、翻到整本後面去
+  {id:'ag', own:true, clean:true, up:true, solo:true, name:'再見安芃家', en:"Goodbye An-peng's House", year:2024, pages:32, w:1.9, h:1.4, glue:true, peek:'02', tilt:[.05, .02], wideText:true,
+    about:["Goodbye An-peng's House", 'Photo Book', '2024｜Print on paper｜32p｜14×19cm｜First edition of 3, reprinted 2025', '', 'These photographs come from Modern House: Ultralight, a home exhibition held at the end of 2024. Their subject is the private residence that hosted it, seen through the eyes of an exhibiting artist in the middle of installing, capturing (pressing the shutter on) the “objects” that lie between the “work” and the “aura of the work (before the work)”. They do not rely on “composition” to present what they photograph. There is only one composition: place the subject in the middle of the frame, even if the horizon tilts.']},
   {id:'aw', puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
   {id:'ap', puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
   // wall：掛牆日曆的張數（含封面封底），圖檔 001 起，s 開頭的是小故事那一格
@@ -422,10 +426,11 @@ const STOCK = {
   trace:{t:.0008, bend:.62, tone:'#f7f8f8'}, fold:{t:.0024, bend:.85, tone:'#f6f3ea'}, fly:{t:.0018, bend:.3, tone:'#ffffff'},
 };
 for (const k in STOCK) if (k !== 'cover') STOCK[k].t *= (THICK - 2 * COVER) / .0799;  // 內頁分剩下的厚度
-const sheets = b => b.pages / 2 + (b.own ? 0 : 2);  // 幾張紙，連封面封底
+const sheets = b => b.solo ? b.pages : b.pages / 2 + (b.own ? 0 : 2);  // 幾張紙，連封面封底
 const MILK = '#fefcf6', WHITE = {cover:{t:.0035, bend:.5, tone:MILK}, page:{t:.0018, bend:1, tone:MILK}};  // 膠裝作品集：白紙裡只有一滴滴米色，整本約 0.6 公分
-const coverOf = b => b.clean ? WHITE.cover.t : COVER, thickOf = b => b.clean ? 2 * WHITE.cover.t + (sheets(b) - 2) * WHITE.page.t : THICK, roundOf = b => b.glue && !b.clean ? ROUND : 0;
+const coverOf = b => b.clean ? WHITE.cover.t : COVER, thickOf = b => b.solo ? sheets(b) * WHITE.page.t : b.clean ? 2 * WHITE.cover.t + (sheets(b) - 2) * WHITE.page.t : THICK, roundOf = b => b.glue && !b.clean ? ROUND : 0;
 function stock(b, i) {
+  if (b.solo) return WHITE.page;
   if (b.clean) return i === 0 || i === sheets(b) - 1 ? WHITE.cover : WHITE.page;
   if (!b.glue) return i === 0 || i === sheets(b) - 1 ? {t:SHEET * 1.7, bend:.45, tone:b.own ? '#fefdfa' : PULP.color} : {t:SHEET, bend:1, tone:b.own ? '#fefdfa' : PULP.color};
   if (i === 0 || i === b.pages / 2 + 1) return STOCK.cover;
@@ -557,7 +562,7 @@ function layBlock(lines) {
 }
 function makeLeaf(i) {
   // 書溝：靠近中線慢慢暗下去，最裡面一條細而深的線
-  const cut = cuts(SEG, bw, bh, roundOf(book), book.glue ? 1.6 : 2), geo = sheetGeo(SEG, bw, bh, cut), last = sheets(book) - 1, cover = book.glue && (i === 0 || i === last);
+  const cut = cuts(SEG, bw, bh, roundOf(book), book.glue ? 1.6 : 2), geo = sheetGeo(SEG, bw, bh, cut), last = sheets(book) - 1, cover = book.glue && !book.solo && (i === 0 || i === last);
   const kind = stock(book, i), fly = book.fly?.[i], wrap = !book.glue && kind.t > SHEET, thick = cover || fly || wrap;
   const base = {...PULP, shadowSide:THREE.DoubleSide, color:kind.tone, ...(book.trace?.includes(i) && VELLUM), ...(wrap && !book.own && COTTON)};
   const mat = s => new THREE.MeshStandardMaterial({...base, side:s, map:blank});
@@ -617,7 +622,7 @@ function openBook(b) {
   if (sheet) sheet.g.visible = !!b.sheet;
   if (b.wall && !wall) { wall = makeWall(b); turner.add(wall.g); wall.n = -1; goDay(0); }
   if (wall) wall.g.visible = !!b.wall;
-  indoors(); $('about').textContent = (b.about || []).join('\n'); $('about').classList.toggle('long', b.id === 'ph');
+  indoors(); $('about').textContent = (b.about || []).join('\n'); $('about').classList.toggle('long', !!b.wideText); $('about').style.setProperty('--say', b.solo ? '390px' : '350px');
   if (!touched) { yaw = yawTo = -.35; pitch = pitchTo = .3; }
   if (b.sheet) { yaw = yawTo = 0; pitch = pitchTo = .3; touched = false; }
   if (b.wall) { yaw = yawTo = 0; pitch = pitchTo = 0; touched = false; }
@@ -654,7 +659,8 @@ function dress() {
     const more = book.glue ? 2 : 0, near = i >= target - 3 - more && i <= target + 2 + more;
     if (l.cover && !book.clean) return;
     const add = book.own ? 2 : 0;
-    if (near) {
+    if (near && book.solo) setFace(l.front, i + 1, false);
+    else if (near) {
       setFace(l.front, i * 2 - 1 + add, false); setFace(l.back, i * 2 + add, true);
       for (const q of l.more) { setFace(q.front, `f${i}-${q.n}`, false); if (q.n === 3) setFace(q.back, `f${i}-3b`, true); }
     } else for (const m of [l.front, l.back, ...l.more.flatMap(q => [q.front, q.back])]) if (m.userData.page) {
@@ -698,7 +704,29 @@ function puff(T, open) {
   };
   return [sum(0), sum(1)];
 }
+// 單面印、上緣膠裝：翻過去的那張繞過上緣，收到整本的最後面，所以前面永遠只有一頁，整本一樣厚
+function shapePad() {
+  const N = leaves.length, t = leaves[0].t, S = N * t, T = leaves.reduce((a, l) => a + l.p, 0);
+  const lines = leaves.map((l, i) => {
+    const q = smooth(l.p), front = S / 2 - (i + .5 - T) * t, behind = S / 2 - (N - T + i + .5) * t;
+    const deep = lerp(i - T, N - T + i, smooth(clamp((l.p - .3) / .4, 0, 1))), air = (N / 2 - deep) * .0011 + ((i * 7 % 5) / 4 - .5) * .0016;  // 只有上緣黏著，越往下紙越鬆，中間有一點點空氣
+    const root = lerp(Math.min(front, S / 2 - t / 2), Math.max(behind, t / 2 - S / 2), smooth(clamp((l.p - .3) / .4, 0, 1))), over = Math.sin(Math.PI * q);
+    const fan = 1 + .005 * ((i * 13 % 7) / 6 - .5), xs = [], zs = [], as = []; let x = -.012 * over, z = root;
+    for (let k = 0; k <= SEG; k++) {
+      const s = l.sk[k], lag = .34, a = 2 * Math.PI * smooth(clamp(l.p * (1 + lag) - lag * (1 - s), 0, 1)), ease = Math.min(1, s * bw / .16);  // 紙的下緣先被拿起來，靠近膠的地方最後才彎
+      if (k) { const d = (s - l.sk[k - 1]) * bw; x += Math.cos(a) * d; z += Math.sin(a) * d; }
+      xs.push(x * fan); zs.push(z + air * s * s * (1 - over)); as.push(a);
+    }
+    return {xs, zs, as};
+  });
+  leaves.forEach((l, i) => { const {xs, zs, as} = lines[i]; lay(l.geo, SEG, l.hs, xs, zs, as, 0); rimLay(l.rim.geometry, SEG, l.hs, xs, zs, as, l.t); });
+  layBlock(lines);
+  backbone.position.set(-.001, 0, 0); backbone.scale.set(S + .001, bh, 1); backbone.rotation.y = Math.PI / 2;
+  body.rotation.z = -Math.PI / 2; body.position.set(0, bw / 2, 0);
+  return 0;
+}
 function shape() {
+  if (book.solo) return shapePad();
   const N = leaves.length, glue = book.glue;
   const T = leaves.reduce((a, l) => a + l.p, 0);
   const open = smooth(clamp(Math.min(T, N - T), 0, 1));
@@ -1547,7 +1575,13 @@ function frameWall(dt) {
   nearer = go(nearer, zoomed ? 1 : 0);
   if (!zoomed) o.pan = [0, 0];
   // zoom：靠近小故事那一格，拖著可以看其他地方
-  const near = [wide ? 1.1 : .62, .74, (wide ? .3 : .72) + o.pan[0], .06 + o.pan[1]];
+  const near = [wide ? 1.33 : .775, wide ? .897 : .925, (wide ? .3 : .78) + o.pan[0], .06 + o.pan[1]];
+  if (wide) {  // 頁面左緣在清單右邊、上緣在右上那組字下面；小故事那一格一定要整格看得到
+    const room = stage.clientHeight, W0 = canvas.clientWidth, far = Math.max(near[1], near[0] / camera.aspect) / Math.tan(camera.fov * Math.PI / 360), dot = Math.min(room / 2 / near[1], W0 / 2 / near[0]) * far / (far + .1 - OFF - o.tall), [a, b] = [...$('list').children].map(q => q.lastElementChild.getBoundingClientRect());
+    const left = clamp($('list').firstElementChild.getBoundingClientRect().right + 14, 0, Math.max(16, W0 - CW * dot - 16));
+    const top = Math.min(b.bottom, stage.offsetTop + room - 24 - STORY[3] * CH * dot);
+    near[2] = -CW / 2 - (left - W0 / 2) / dot + o.pan[0]; near[3] = TOPS - (stage.offsetTop + room / 2 - top) / dot + o.pan[1];
+  }
   const box = (wide ? [2.4, 3.05, 0, -.3] : [1.75, 3.3, 0, -.35]).map((v, i) => lerp(v, near[i], nearer));
   viewW = go(viewW, box[0] * 2 / pinch); o.high = go(o.high ?? box[1], box[1] / pinch);
   focusX = go(focusX, box[2]); o.eye = go(o.eye ?? 0, box[3]);
@@ -1803,7 +1837,7 @@ function frameTable(dt) {
   const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0006) return b; moving = true; return v; };
   // 照真實大小擺
   // 寬畫面兩排：上排信封紙、MADE IN TAIWAN、作品集、CV，下排五本小書。窄畫面四排
-  const wide = camera.aspect > 1.3, rows = wide ? [['bs', 'mit', 'pf', 'ph'], ['aw', 'ap', 'le', 'wp']] : [['bs', 'mit'], ['pf', 'ph'], ['aw', 'ap'], ['le', 'wp']];
+  const wide = camera.aspect > 1.3, rows = wide ? [['bs', 'mit', 'pf', 'ag'], ['ph', 'aw', 'ap', 'le', 'wp']] : [['bs', 'mit'], ['pf', 'ag'], ['ph', 'aw', 'ap'], ['le', 'wp']];
   const rowsW = rows.map(() => 0), rowsH = rows.map(() => 0), order = [];
   rows.forEach((ids, row) => ids.forEach(id => {
     const k = table.books.find(k => k.b.id === id); order.push(k);
@@ -1888,7 +1922,7 @@ function frame(dt) {
   if (book.sheet) return frameSheet(dt);
   if (book.wall) return frameWall(dt);
   let moving = false;
-  const step = dt / .85;  // 翻頁是這件作品本身，系統關掉動畫時也保留
+  const step = dt / (book.solo ? 1.15 : .85);  // 翻頁是這件作品本身，系統關掉動畫時也保留
   const facesUp = Math.cos(yaw) * Math.cos(pitch) > 0;
   leaves.forEach((l, i) => {
     const want = i < target ? 1 : 0;
@@ -1934,18 +1968,19 @@ function frame(dt) {
   let wide = book.up ? bh * 1.3 : single() ? bw * 1.12 : lerp(bw * 1.5, bw * 2.3, open) + out;
   let tall = book.up ? lerp(bw * 1.36, bw * 2.36, open) * (zoomed ? .86 : 1) : single() && camera.aspect < .75 ? 0 : bh * (zoomed ? 1.13 : 1.36);
   // 小書放大：上緣貼到右上那組字的下面、左緣在清單右邊、下緣在頁碼上面，這一塊裡盡量大，書和字不重疊。畫面太窄就留在清單下面
-  let up = 0, clear = 0;
-  if (zoomed && !single() && !(book.glue && !book.clean)) {
+  let up = 0, clear = 0, broad = bw * 1.02;
+  if (zoomed && !single()) {
     const [a, b] = [...$('list').children].map(q => q.lastElementChild.getBoundingClientRect()), lefts = $('list').firstElementChild.getBoundingClientRect(), lift = Math.max(0, stage.offsetTop - b.bottom - 12), free = W0 - lefts.right - 14 - 16;
-    const need = (t, w) => Math.max(t, w / camera.aspect), beside = [bh * 1.1 * room / (room + lift), bw * 2.06 * W0 / Math.max(1, free)], below = [bh * 1.1, bw * 2.1];
+    const need = (t, w) => Math.max(t, w / camera.aspect), [high, across] = book.solo ? [bw * 1.1, bh * 1.08] : [bh * 1.1, bw * 2.06 + out], beside = [high * room / (room + lift), across * W0 / Math.max(1, free)], below = [high, across * 1.02];
     const besides = b.top < a.bottom && need(...beside) < need(...below);
     [tall, wide] = besides ? beside : below;
+    if (book.solo) broad = bh * .53;
     if (besides) { up = lift; clear = lefts.right + 14; }
   }
   viewW = go(viewW, Math.max(wide, tall * camera.aspect) / pinch);
   focusX = go(focusX, single() ? (open > .5 ? (side === 'L' ? -bw / 2 : bw / 2) * .97 : 0) + (side === 'R' ? out : 0) : out / 2);
   const d = viewW / 2 / tan / camera.aspect, dot = room / 2 / tan / d;
-  rise = go(rise, up); shift = go(shift, clear ? open * clamp(clear - W0 / 2 + bw * 1.02 * dot, 0, Math.max(0, W0 / 2 - bw * 1.02 * dot - 12)) : 0); view(true);
+  rise = go(rise, up); shift = go(shift, clear ? (book.solo ? 1 : open) * clamp(clear - W0 / 2 + broad * dot, 0, Math.max(0, W0 / 2 - broad * dot - 12)) : 0); view(true);
   // 書轉離燈的時候把燈調亮，紙才不會變灰
   lampFor(1.7);
   sun.angle = Math.max(.2, Math.atan((Math.hypot(bw + out, bh / 2) + .3) / .8 / sun.position.length()));  // 拉頁拉開時燈也要照得到
@@ -1974,6 +2009,7 @@ function label() {
   $('zoom').textContent = !zoomed ? 'zoom' : book.wall ? 'whole calendar' : book.sheet ? 'whole sheet' : 'whole book';
   if (book.sheet) { $('where').textContent = `${sheet.photos.filter(k => !k.awayTo).length} of 5 tucked in`; return; }
   if (book.wall) { $('where').textContent = dayOf(book, wall.n); $('month').hidden = wall.n < book.wall - 1; $('back').disabled = !wall.n; $('lamp').textContent = wall.night ? 'daylight' : 'red light'; return; }
+  if (book.solo) { $('where').textContent = `P${target + 1}`; return; }
   const N = leaves.length, end = target === N;
   const l = book.glue || book.own ? target * 2 : target * 2 - 4, r = l + 1;  // 膠裝那本照她的頁碼表：封面是 1
   const lone = !book.own && (target === 1 || target === N - 1);  // 只有一面有東西的跨頁
@@ -1999,7 +2035,7 @@ function turn(dir) {
   }
   if (single() && target > (book.own ? 0 : 1) && target < N - (book.own ? 0 : 1) && (dir > 0) === (side === 'L')) side = dir > 0 ? 'R' : 'L';
   else {
-    const t = clamp(target + dir, 0, N);
+    const t = clamp(target + dir, 0, book.solo ? N - 1 : N);
     if (t === target) return;
     for (const l of leaves) l.fTo = 0;
     target = t; side = t === 1 && !book.own ? 'R' : t === N - 1 && !book.own ? 'L' : t === N ? 'L' : !t ? 'R' : dir > 0 ? 'L' : 'R';
@@ -2267,7 +2303,7 @@ canvas.addEventListener('pointerup', e => {
   const hit = pick(e);
   if (!hit) return;
   if (table.on) go(hit.object.userData.book.id);
-  else turn(body.worldToLocal(hit.point).x < 0 ? -1 : 1);  // 書溝左邊往前翻，右邊往後翻
+  else turn(body.worldToLocal(hit.point).x < (book.solo ? bw * .3 : 0) ? -1 : 1);  // 書溝左邊往前翻，右邊往後翻
 });
 
 // 畫布鋪滿整頁（清單和按鈕疊在上面），影子和拖動的書才不會被切掉；書還是對準中間那一塊
