@@ -96,7 +96,6 @@ const BOOKS = [
     fly:{30:'#3c4a4c', 33:'#5f464b', 56:'#4c6691', 59:'#a17ca6', 62:'#9c956f'}},
   // own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
   {id:'pf', own:true, clean:true, name:'作品集', en:'Portfolio', year:'2026 四月', pages:64, w:1.48, h:2.1, glue:true, tilt:[.07, -.02]},
-  {id:'cv', own:true, up:true, puffy:.14, name:'CV', en:'CV', year:2026, pages:4, w:1.98, h:1.4, tilt:[-.05, .03]},
   {id:'wp', puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
   {id:'ph', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2024, pages:36, w:1.05, h:1.48, tilt:[.08, .02]},
   {id:'aw', puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
@@ -1773,7 +1772,7 @@ function frameTable(dt) {
   const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0006) return b; moving = true; return v; };
   // 照真實大小擺
   // 寬畫面兩排：上排信封紙、MADE IN TAIWAN、作品集、CV，下排五本小書。窄畫面四排
-  const wide = camera.aspect > 1.3, rows = wide ? [['bs', 'mit', 'pf', 'cv'], ['aw', 'ap', 'le', 'wp', 'ph']] : [['bs', 'mit'], ['pf', 'cv'], ['aw', 'ap', 'le'], ['wp', 'ph']];
+  const wide = camera.aspect > 1.3, rows = wide ? [['bs', 'mit', 'pf'], ['aw', 'ap', 'le', 'wp', 'ph']] : [['bs', 'mit'], ['pf'], ['aw', 'ap', 'le'], ['wp', 'ph']];
   const rowsW = rows.map(() => 0), rowsH = rows.map(() => 0), order = [];
   rows.forEach((ids, row) => ids.forEach(id => {
     const k = table.books.find(k => k.b.id === id); order.push(k);
