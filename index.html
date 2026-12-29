@@ -105,7 +105,7 @@ const BOOKS = [
     about:["Goodbye An-peng's House", 'Photo Book', '2024｜Print on paper｜32p｜14×19cm｜First edition of 3, reprinted 2025', '', 'These photographs come from Modern House: Ultralight, a home exhibition held at the end of 2024. Their subject is the private residence that hosted it, seen through the eyes of an exhibiting artist in the middle of installing, capturing (pressing the shutter on) the “objects” that lie between the “work” and the “aura of the work (before the work)”. They do not rely on “composition” to present what they photograph. There is only one composition: place the subject in the middle of the frame, even if the horizon tilts.']},
   {id:'aw', puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
   {id:'ap', puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
-  // wall：掛牆日曆的張數（含封面封底），圖檔 001 起，s 開頭的是小故事那一格
+  // wall：掛牆日曆的張數（含封面封底），圖檔 001 起，c 開頭的是兩倍清楚的整頁，zoom 時用
   {id:'cal', paid:true, name:'日曆', en:'Calendar, WANG, RU-XUAN', year:2023, wall:367,
     about:["Commissioning: Calendar＿WANG, RU‑XUAN Solo Exhibition '5th Floor, No.18' work", '2023｜Print on paper (367p)｜36×25cm']},
   {id:'le', puffy:0.95, name:'關於髒掉的檸檬黃色', en:'About dirty (mistake) lemon yellow', year:2021, pages:20},
@@ -1210,7 +1210,7 @@ function frameSheet(dt) {
 // 一頁頁由下往上掀，在紅繩那裡撕開，往下掉出畫面就不見了
 const CW = 2.5, CH = 3.6, CROWS = 30, CCOLS = 10, PLY = .0013;  // 36 × 25 cm，120 磅，367 張整本約 4.8 公分
 const BOARD = {w:2.44, h:.85, y:2.05}, TOPS = 1.125;  // 牌子、整疊紙的上緣（中心是整件的正中間）
-const HANG = .085, HOLE = {x:.63, y:.085}, STORY = [.785, .2, .965, .425];  // 小故事那一格在頁面的哪裡（從左上角量），zoom 時換成清楚三倍的圖
+const HANG = .085, HOLE = {x:.63, y:.085}, STORY = [.785, .2, .965, .425];  // 小故事那一格在頁面的哪裡（從左上角量）
 const KEEP = 9, RIP = .3;  // 一次撕很多天時最多飛幾張、掀到哪裡撕開
 const MOZAO = '#fefefc';  // 正常的白色道林，像剛印出來
 const NAIL = 2.62, OFF = .012, CARD = .042;
@@ -1410,8 +1410,7 @@ function tearSheet(o, n) {  // 一張紙：正面印刷，背面隱約透出來�
         if (length(hole) < .03) discard;
         if (torn > .5 && hole.y < 0. && abs(hole.x + .012 * sin(at.y * 90.)) < .012 + .2 * max(0., .03 - at.y)) discard;
         vec4 ink = texture2D(map, vMapUv);
-        vec2 box = (vec2(vPage.x, 1. - vPage.y) - vec2(${STORY[0]}, ${STORY[1]})) / vec2(${(STORY[2] - STORY[0]).toFixed(3)}, ${(STORY[3] - STORY[1]).toFixed(3)});
-        if (clear > .5 && box.x > 0. && box.x < 1. && box.y > 0. && box.y < 1.) ink = texture2D(story, vec2(box.x, 1. - box.y));
+        if (clear > .5) ink = texture2D(story, vPage);  // zoom 時整頁換成兩倍清楚的圖
         diffuseColor.rgb *= ${side === THREE.BackSide ? 'mix(vec3(1.), ink.rgb, .08)' : 'ink.rgb'};
         // 紙面：近看有紙漿的雲紋和很細的纖維
         float fibre = texture2D(pulp, at * .62 + ${(n % 7 * .13).toFixed(2)}).r + texture2D(pulp, at * 1.9).r - 1., grain = texture2D(pulp, at * 4.3).r - .5;
@@ -1558,7 +1557,7 @@ function frameWall(dt) {
     else if (k.p !== to) { k.p = to ? Math.min(1, k.p + (k.p < RIP ? dt / .8 : dt * (1 - RIP) / (k.path ? k.path.at(-1)[4] : 1))) : Math.max(0, k.p - dt / 1.3); moving = true; }
     if (k.n < o.n - 1 && k.p === 1) { toss(o, k); continue; }  // 掉出去就不見了
     k.g.visible = k.p < 1 && (k.p > 0 || k.n <= o.n + 1 || k.wait > 0);
-    if (zoomed && Math.abs(k.n - o.n) < 3 && k.n && k.n < o.b.wall - 1 && !k.asked) { k.asked = true; ink(k, `books/${o.b.id}/s${pageNo(k.n)}.webp`, t => { k.story.value = t; k.clear.value = 1; }); }
+    if (zoomed && Math.abs(k.n - o.n) < 2 && k.n && k.n < o.b.wall - 1 && !k.asked) { k.asked = true; ink(k, `books/${o.b.id}/c${pageNo(k.n)}.webp`, t => { k.story.value = t; k.clear.value = 1; }); }
     // 好幾張一起往下掉時，先撕的一定在前面，不會互相穿過去
     const loose = k.p > RIP + .005;
     for (const m of [k.front, k.back]) { m.renderOrder = loose ? 1000 - k.n : 0; m.material.depthFunc = loose ? THREE.AlwaysDepth : THREE.LessEqualDepth; }
@@ -1578,7 +1577,7 @@ function frameWall(dt) {
   const near = [wide ? 1.33 : .775, wide ? .897 : .925, (wide ? .3 : .78) + o.pan[0], .06 + o.pan[1]];
   if (wide) {  // 頁面左緣在清單右邊、上緣在右上那組字下面；小故事那一格一定要整格看得到
     const room = stage.clientHeight, W0 = canvas.clientWidth, far = Math.max(near[1], near[0] / camera.aspect) / Math.tan(camera.fov * Math.PI / 360), dot = Math.min(room / 2 / near[1], W0 / 2 / near[0]) * far / (far + .1 - OFF - o.tall), [a, b] = [...$('list').children].map(q => q.lastElementChild.getBoundingClientRect());
-    const left = clamp($('list').firstElementChild.getBoundingClientRect().right + 14, 0, Math.max(16, W0 - CW * dot - 16));
+    const left = Math.min($('list').firstElementChild.getBoundingClientRect().right + 14, W0 - CW * dot - 16);
     const top = Math.min(b.bottom, stage.offsetTop + room - 24 - STORY[3] * CH * dot);
     near[2] = -CW / 2 - (left - W0 / 2) / dot + o.pan[0]; near[3] = TOPS - (stage.offsetTop + room / 2 - top) / dot + o.pan[1];
   }
