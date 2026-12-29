@@ -94,7 +94,11 @@ const BOOKS = [
     about:['Made in Taiwan, Cindy Cheng I‑Hsin', 'Artist Book, Portfolio', '2026, Design by Blue Button & Cindy Cheng I‑Hsin', '154p, 10.5×24.5cm'],
     trace:[3,4,5,7,8,9,10,11,12,13,16,17,18,19,21,22,23,26], verso:[4,8,10,16,21,26], folds:[58,61],
     fly:{30:'#3c4a4c', 33:'#5f464b', 56:'#4c6691', 59:'#a17ca6', 62:'#9c956f'}},
+  // own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
+  {id:'pf', own:true, clean:true, name:'作品集', en:'Portfolio', year:'2026 四月', pages:64, w:1.48, h:2.1, glue:true, tilt:[.07, -.02]},
+  {id:'cv', own:true, up:true, puffy:.14, name:'CV', en:'CV', year:2026, pages:4, w:1.98, h:1.4, tilt:[-.05, .03]},
   {id:'wp', puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
+  {id:'ph', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2024, pages:36, w:1.05, h:1.48, tilt:[.08, .02]},
   {id:'aw', puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
   {id:'ap', puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
   // wall：掛牆日曆的張數（含封面封底），圖檔 001 起，s 開頭的是小故事那一格
@@ -115,7 +119,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params = new URLSearchParams(location.search);
 for (const k of ['embed', 'white']) document.body.classList.toggle(k, params.has(k));
 
-const single = () => zoomed && camera.aspect < 1.1;  // 窄螢幕放大時一次看一頁
+const single = () => zoomed && camera.aspect < 1.1 && !book.up;  // 窄螢幕放大時一次看一頁
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
@@ -208,7 +212,7 @@ const facing = new THREE.Vector3(), beam = new THREE.Vector3();
 function lampFor(far) {
   sun.shadow.normalBias = .035; sun.shadow.radius = 8;
   facing.set(Math.sin(yaw), Math.sin(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.cos(yaw)).multiplyScalar(Math.cos(yaw) * Math.cos(pitch) < 0 ? -1 : 1);
-  const deep = !!book.glue;
+  const deep = !!book.glue && !book.clean;
   deep ? beam.copy(LAMP).normalize() : beam.copy(HIGH);
   const short = Math.max(0, (deep ? .4 : .62) - beam.dot(facing));
   beam.addScaledVector(facing, short * 1.5).normalize();
@@ -312,6 +316,7 @@ const loose = (i, N) => { const u = 1 - 2 * i / (N - 1); return Math.abs(u) > .9
 body.add(crown, legs);
 
 const backbone = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({color:PAPER, roughness:1, map:blank, side:THREE.DoubleSide}));
+const kraftSpine = backbone.material, whiteSpine = new THREE.MeshStandardMaterial({color:'#ffffff', roughness:1, side:THREE.DoubleSide});
 backbone.castShadow = true;
 const binding = new THREE.Mesh(new THREE.PlaneGeometry(1, .998), new THREE.MeshStandardMaterial({color:'#d9d4ca', roughness:1, side:THREE.DoubleSide}));  // 書背內側的紙邊和膠，書溝裡不會露出牛皮紙
 binding.position.z = .003; backbone.add(binding);
@@ -416,8 +421,12 @@ const STOCK = {
   trace:{t:.0008, bend:.62, tone:'#f7f8f8'}, fold:{t:.0024, bend:.85, tone:'#f6f3ea'}, fly:{t:.0018, bend:.3, tone:'#ffffff'},
 };
 for (const k in STOCK) if (k !== 'cover') STOCK[k].t *= (THICK - 2 * COVER) / .0799;  // 內頁分剩下的厚度
+const sheets = b => b.pages / 2 + (b.own ? 0 : 2);  // 幾張紙，連封面封底
+const WHITE = {cover:{t:.003, bend:.5, tone:'#ffffff'}, page:{t:.0014, bend:1, tone:'#ffffff'}};  // 白白的膠裝作品集
+const coverOf = b => b.clean ? WHITE.cover.t : COVER, thickOf = b => b.clean ? 2 * WHITE.cover.t + (sheets(b) - 2) * WHITE.page.t : THICK, roundOf = b => b.glue && !b.clean ? ROUND : 0;
 function stock(b, i) {
-  if (!b.glue) return i === 0 || i === b.pages / 2 + 1 ? {t:SHEET * 1.7, bend:.45, tone:PULP.color} : {t:SHEET, bend:1, tone:PULP.color};
+  if (b.clean) return i === 0 || i === sheets(b) - 1 ? WHITE.cover : WHITE.page;
+  if (!b.glue) return i === 0 || i === sheets(b) - 1 ? {t:SHEET * 1.7, bend:.45, tone:b.own ? '#fefdfa' : PULP.color} : {t:SHEET, bend:1, tone:b.own ? '#fefdfa' : PULP.color};
   if (i === 0 || i === b.pages / 2 + 1) return STOCK.cover;
   return STOCK[b.trace.includes(i) ? 'trace' : b.fly[i] ? 'fly' : b.folds.includes(i) ? 'fold' : 'grey'];
 }
@@ -464,29 +473,30 @@ function rimLay(g, n, hs, xs, zs, as, t) {
   g.boundingSphere = null; g.boundingBox = null;
 }
 // 膠裝那本的書口：一張張照真的順序畫成細線，貼在整疊紙的側面。用貼圖才會細密整齊，遠看斜看都不鋸齒
-let edges = null;
+const edges = {};
 function pageEdges(b) {
-  if (edges) return edges;
-  const N = b.pages / 2 + 2, tall = 2048, wide = 64, c = document.createElement('canvas'), g = c.getContext('2d');
+  if (edges[b.id]) return edges[b.id];
+  const N = sheets(b), tall = 2048, wide = 64, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = wide; c.height = tall;
-  const at = [0], paint = k => ({trace:'#e4e8e9', fold:'#cfc8bb', grey:'#dcd6ca'})[Object.keys(STOCK).find(q => STOCK[q] === k)];
+  const at = [0], paint = k => b.clean ? '#f6f5f2' : ({trace:'#e4e8e9', fold:'#cfc8bb', grey:'#dcd6ca'})[Object.keys(STOCK).find(q => STOCK[q] === k)];
   for (let i = 1; i < N - 1; i++) at[i] = at[i - 1] + stock(b, i).t;
   const S = at[N - 2];
   for (let i = 1; i < N - 1; i++) {
     const y = at[i - 1] / S * tall, h = at[i] / S * tall - y;
-    g.fillStyle = b.fly[i] || paint(stock(b, i)); g.fillRect(0, y, wide, h + 1);
-    g.fillStyle = `rgba(60,52,40,${.02 + .07 * (i * 7 % 5) / 4})`; g.fillRect(0, y, wide, h + 1);  // 每張深淺差一點點
-    g.fillStyle = 'rgba(60,52,40,.2)'; g.fillRect(0, y, wide, Math.max(1, h * .14));  // 紙和紙中間的縫
+    g.fillStyle = b.fly?.[i] || paint(stock(b, i)); g.fillRect(0, y, wide, h + 1);
+    g.fillStyle = `rgba(60,52,40,${(.02 + .07 * (i * 7 % 5) / 4) * (b.clean ? .5 : 1)})`; g.fillRect(0, y, wide, h + 1);  // 每張深淺差一點點
+    g.fillStyle = b.clean ? 'rgba(60,56,50,.12)' : 'rgba(60,52,40,.2)'; g.fillRect(0, y, wide, Math.max(1, h * .14));  // 紙和紙中間的縫
   }
   for (let n = 0; n < 5000; n++) { g.fillStyle = n % 2 ? 'rgba(255,255,255,.09)' : 'rgba(70,60,45,.05)'; g.fillRect(n * 37 % wide, n * 7919 % tall, 9, 2); }
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = renderer.capabilities.getMaxAnisotropy(); map.wrapS = THREE.RepeatWrapping;
-  return edges = {map, mid:i => i < 1 ? 1 : i > N - 2 ? 0 : 1 - (at[i - 1] + at[i]) / 2 / S};
+  return edges[b.id] = {map, mid:i => i < 1 ? 1 : i > N - 2 ? 0 : 1 - (at[i - 1] + at[i]) / 2 / S};
 }
 // 書口：相鄰兩張紙中間一片，畫出兩張紙的邊和中間的空氣。縫夠大時是真的空的，太細時算出平均的深淺，才不會閃
 let block = null;
 const ROW = (SEG + 1) * 4 + 4;
 function makeBlock() {
+  const clean = book.clean;  // 白紙那本書口密實，縫只是淡淡的細線
   const N = leaves.length - 1, g = new THREE.BufferGeometry(), I = new Uint32Array(N * (SEG * 2 + 1) * 6);
   for (const [a, n] of [['position', 3], ['normal', 3], ['uv', 2], ['air', 3]]) g.setAttribute(a, new THREE.BufferAttribute(new Float32Array(N * ROW * n), n));
   g.setIndex(new THREE.BufferAttribute(I, 1));
@@ -496,10 +506,11 @@ function makeBlock() {
     sh.fragmentShader = 'varying vec3 vAir;\nfloat inked(float x) { return min(x, vAir.y) + max(0., x - 1. + vAir.z); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       float wide = max(fwidth(vAir.x), 1e-4), lo = clamp(vAir.x - wide * .5, 0., 1.), hi = clamp(vAir.x + wide * .5, 0., 1.);
       float paper = vAir.y + vAir.z >= 1. ? 1. : clamp((inked(hi) - inked(lo)) / max(hi - lo, 1e-4), 0., 1.);
-      if (paper < .5 && wide < .4) discard;
+      ${clean ? '' : 'if (paper < .5 && wide < .4) discard;'}
       paper = mix(paper, .8, smoothstep(.5, 1.6, wide));
-      diffuseColor.rgb *= mix(.66, 1., paper);`);
+      diffuseColor.rgb *= mix(${clean ? '.93' : '.66'}, 1., paper);`);
   };
+  m.customProgramCacheKey = () => 'block' + !!clean;
   block = new THREE.Mesh(g, m);
   block.frustumCulled = false; block.userData.key = ''; body.add(block);
 }
@@ -515,7 +526,7 @@ function layBlock(lines) {
       const [A, B] = two.map(j => { const {xs, zs, as} = lines[j], sn = Math.sin(as[k]), cs = Math.cos(as[k]); return [xs[k] - sn * off[j], zs[k] + cs * off[j], cs, sn]; });
       const far = Math.max(1e-6, Math.hypot(A[0] - B[0], A[1] - B[1])), ra = half[i - 1] / far, rb = half[i] / far;
       two.forEach((j, q) => {
-        const l = leaves[j], [x, z, cs, sn] = q ? B : A, v = edges.mid(j);
+        const l = leaves[j], [x, z, cs, sn] = q ? B : A, v = pageEdges(book).mid(j);
         const put = (n, y, e, nx, ny, nz, u) => { pos.setXYZ(n, x + nx * e, y + ny * e, z + nz * e); nor.setXYZ(n, nx, ny, nz); uv.setXY(n, u, v); air.setXYZ(n, q, ra, rb); };
         for (const e of [0, 1]) put(at + (q * 2 + e) * (SEG + 1) + k, e ? -l.hs[k] : l.hs[k], out, 0, e ? -1 : 1, 0, l.sk[k] * bw);
         if (k === SEG) for (const e of [0, 1]) put(at + ROW - 4 + q * 2 + e, e ? -l.hs[k] : l.hs[k], out, cs, 0, sn, e * bh);
@@ -537,12 +548,12 @@ function layBlock(lines) {
 }
 function makeLeaf(i) {
   // 書溝：靠近中線慢慢暗下去，最裡面一條細而深的線
-  const cut = cuts(SEG, bw, bh, book.glue ? ROUND : 0, book.glue ? 1.6 : 2), geo = sheetGeo(SEG, bw, bh, cut), last = book.pages / 2 + 1, cover = book.glue && (i === 0 || i === last);
+  const cut = cuts(SEG, bw, bh, roundOf(book), book.glue ? 1.6 : 2), geo = sheetGeo(SEG, bw, bh, cut), last = sheets(book) - 1, cover = book.glue && (i === 0 || i === last);
   const kind = stock(book, i), fly = book.fly?.[i], wrap = !book.glue && kind.t > SHEET, thick = cover || fly || wrap;
-  const base = {...PULP, shadowSide:THREE.DoubleSide, color:kind.tone, ...(book.trace?.includes(i) && VELLUM), ...(wrap && COTTON)};
+  const base = {...PULP, shadowSide:THREE.DoubleSide, color:kind.tone, ...(book.trace?.includes(i) && VELLUM), ...(wrap && !book.own && COTTON)};
   const mat = s => new THREE.MeshStandardMaterial({...base, side:s, map:blank});
   let fm, bm;
-  if (cover) {
+  if (cover && !book.clean) {
     const flip = m => { m.side = THREE.BackSide; m.userData.flip = true; return m; };
     [fm, bm] = i ? [kraftMat('ci', {}), flip(kraftMat('cb', {}))] : [coverMat({}), flip(kraftMat('ci', {}))];
   } else { fm = mat(THREE.FrontSide); bm = mat(THREE.BackSide); }
@@ -556,12 +567,12 @@ function makeLeaf(i) {
   const front = new THREE.Mesh(geo, fm), back = new THREE.Mesh(geoB, bm);
   let rim = null;
   if (book.glue || wrap) {  // 每張紙都有側面，書口才是一疊實實在在的紙
-    rim = new THREE.Mesh(rimGeo(SEG), new THREE.MeshStandardMaterial({color:fly || (cover || wrap ? kind.tone : kind === STOCK.trace ? '#e3e6e6' : i % 2 ? '#e4dfd5' : '#d6d1c6'), roughness:1, side:THREE.DoubleSide}));
+    rim = new THREE.Mesh(rimGeo(SEG), new THREE.MeshStandardMaterial({color:fly || (cover || wrap ? kind.tone : kind === STOCK.trace ? '#e3e6e6' : book.clean ? '#f1f0ec' : i % 2 ? '#e4dfd5' : '#d6d1c6'), roughness:1, side:THREE.DoubleSide}));
     rim.castShadow = !!thick; rim.frustumCulled = false; body.add(rim);
   }
-  if (!book.glue) for (const m of [fm, bm]) shine(m, .2, 'paper');  // 字是噴墨，微微亮
+  if (!book.glue && !book.own) for (const m of [fm, bm]) shine(m, .2, 'paper');  // 字是噴墨，微微亮
   for (const m of [front, back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.leaf = i; body.add(m); }
-  const l = {...cut, trim:cut.hs, geo, geoB, rim, t:kind.t, thick:!!thick, bend:kind.bend, front, back, p:0, cover, trace:!!base.transparent, seeOn, tone:new THREE.Color(cover ? PAPER : base.color), more:[], f:0, fTo:0};
+  const l = {...cut, trim:cut.hs, geo, geoB, rim, t:kind.t, thick:!!thick, bend:kind.bend, front, back, p:0, cover, trace:!!base.transparent, seeOn, tone:new THREE.Color(cover && !book.clean ? PAPER : base.color), more:[], f:0, fTo:0};
   if (book.folds?.includes(i)) for (const [n, w] of [[3, bw * FLAP]]) {
     const geo = new THREE.PlaneGeometry(w, bh, SEG, 1);
     const pair = [mat(THREE.FrontSide), mat(THREE.BackSide)].map(m => {
@@ -584,14 +595,15 @@ function openBook(b) {
     l.geo.dispose(); l.geoB.dispose(); if (l.rim) { body.remove(l.rim); l.rim.geometry.dispose(); l.rim.material.dispose(); } for (const q of l.more) q.geo.dispose();
   }
   target = 0; zoomed = false; side = 'R'; pinch = 1; held = hand = null;
-  bw = b.w || W; bh = b.h || H;
-  leaves = b.sheet || b.wall ? [] : Array.from({length:b.pages / 2 + 2}, (_, i) => makeLeaf(i));
+  bw = b.w || W; bh = b.h || H; [GLUED, GIVE] = b.clean ? [.022, .085] : [.05, .15];
+  leaves = b.sheet || b.wall ? [] : Array.from({length:sheets(b)}, (_, i) => makeLeaf(i));
   body.visible = !b.sheet && !b.wall;
   if (block) { body.remove(block); block.geometry.dispose(); block.material.dispose(); block = null; }
   if (b.glue) makeBlock();
   crown.visible = !b.glue; if (b.glue) legs.visible = false;
   backbone.visible = !!b.glue;
-  if (b.glue && backbone.material.map === blank) shot('books/mit/cs.webp', backbone.material);
+  if (b.glue) { backbone.material = b.clean ? whiteSpine : kraftSpine; binding.material.color.set(b.clean ? '#f4f3ef' : '#d9d4ca'); }
+  if (b.glue && !b.clean && kraftSpine.map === blank) shot('books/mit/cs.webp', kraftSpine);
   if (b.sheet && !sheet) { sheet = makeSheet(); turner.add(sheet.g); }
   if (sheet) sheet.g.visible = !!b.sheet;
   if (b.wall && !wall) { wall = makeWall(b); turner.add(wall.g); wall.n = -1; goDay(0); }
@@ -604,7 +616,7 @@ function openBook(b) {
   for (const n of $('list').querySelectorAll('button')) n.setAttribute('aria-pressed', n.dataset.id === b.id);
   $('msg').textContent = '';
   if (b.sheet || b.wall) return label();
-  if (fromTable) target = 1;  // 從桌上拿起來的書，直接翻到書名頁
+  if (fromTable && !b.own) target = 1;  // 從桌上拿起來的書，直接翻到書名頁
   dress();
   label();
 }
@@ -631,9 +643,10 @@ function setFace(mesh, n, isBack) {
 function dress() {
   leaves.forEach((l, i) => {
     const more = book.glue ? 2 : 0, near = i >= target - 3 - more && i <= target + 2 + more;
-    if (l.cover) return;
+    if (l.cover && !book.clean) return;
+    const add = book.own ? 2 : 0;
     if (near) {
-      setFace(l.front, i * 2 - 1, false); setFace(l.back, i * 2, true);
+      setFace(l.front, i * 2 - 1 + add, false); setFace(l.back, i * 2 + add, true);
       for (const q of l.more) { setFace(q.front, `f${i}-${q.n}`, false); if (q.n === 3) setFace(q.back, `f${i}-3b`, true); }
     } else for (const m of [l.front, l.back, ...l.more.flatMap(q => [q.front, q.back])]) if (m.userData.page) {
       if (m.material.map !== blank) m.material.map.dispose();
@@ -644,7 +657,7 @@ function dress() {
 
 // 膠裝攤開的樣子，照釦子的手繪：書背是最深處的一塊平面，兩邊的紙和封面從書背陡陡彎起來，
 // 鼓成飽滿的弧，到書口再微微往後收。靠書背 0.5 公分黏死，接下來 1 公分紙硬，彎得最急
-const GLUED = .05, GIVE = .15;
+let GLUED = .05, GIVE = .15;  // 白紙作品集黏得比較窄，左邊的字才不會被書溝吃掉
 const STEEP = Math.PI / 2, BELLY = .6, CREST = .6, BACK = .3;  // 黏死那段立多陡、彎過來之後的斜度、弧的最高點在哪、書口往回收多少（角度）
 function gutter(s) {
   const q = (s * bw - GLUED) / GIVE, from = (GLUED + GIVE) / bw;
@@ -1567,7 +1580,9 @@ function buildTable() {
   const floor = ground(30);
   table.group.add(floor);
   const turnZ = [.11, -.06, .05, -.12], up = [.05, -.07, .06, -.03];
-  BOOKS.filter(b => !b.wall).forEach((b, i) => {
+  let nth = 0;
+  BOOKS.filter(b => !b.wall).forEach(b => {
+    const i = b.tilt ? 0 : nth++, [lean, high] = b.tilt || [turnZ[i % 4], up[i % 4]];
     if (b.sheet) {
       const own = makeSheet(), {g, mats} = own;
       g.userData.z = .05; g.userData.up = 0;
@@ -1577,17 +1592,17 @@ function buildTable() {
       table.books.push({b, g, mats, zone, sheet:own, bw:2.3, bh:1.8, thick:.03, w:2.8, up:0, rx:0, ry:0});
       return;
     }
-    const g = new THREE.Group(), w = b.w || W, h = b.h || H, t = b.glue ? THICK : T, cut = cuts(LIFT, w, h, b.glue ? ROUND : 0);
+    const g = new THREE.Group(), w = b.w || W, h = b.h || H, t = b.glue ? thickOf(b) : T, cut = cuts(LIFT, w, h, roundOf(b));
     const geo = sheetGeo(LIFT, w, h, cut);
     const glow = {side:THREE.DoubleSide, shadowSide:THREE.DoubleSide, map:blank, emissive:'#ffffff', emissiveMap:blank, emissiveIntensity:0};
-    const mat = b.glue ? coverMat(glow) : shine(paper({...glow, ...COTTON}), .2, 'paper');
+    const mat = b.glue && !b.clean ? coverMat(glow) : shine(paper({...glow, ...(b.own ? {color:b.clean ? '#ffffff' : '#fefdfa'} : COTTON)}), .2, 'paper');
     const top = new THREE.Mesh(geo, mat);
     let nest = null, slab = null;
     top.castShadow = top.receiveShadow = true; top.frustumCulled = false;
     g.add(top);
     if (b.glue) {
       // 書口：沿著圓角繞一圈，貼上一張張紙的側面
-      const c = STOCK.cover.t, d = t - c, rim2 = cut.sk.map((s, k) => [s * w - w / 2, cut.hs[k]]), edgeLine = [...rim2.map(([x, y]) => [x, -y]), ...rim2.toReversed()];
+      const c = coverOf(b), d = t - c, rim2 = cut.sk.map((s, k) => [s * w - w / 2, cut.hs[k]]), edgeLine = [...rim2.map(([x, y]) => [x, -y]), ...rim2.toReversed()];
       const wall = new THREE.BufferGeometry(), P = [], Q = [], M = [], I = [];
       edgeLine.forEach(([x, y], k) => {
         const [x0, y0] = edgeLine[Math.max(0, k - 1)], [x1, y1] = edgeLine[Math.min(edgeLine.length - 1, k + 1)], l = Math.hypot(x1 - x0, y1 - y0) || 1, s0 = k < edgeLine.length / 2 ? x : y > 0 ? x + h : 0;
@@ -1597,11 +1612,11 @@ function buildTable() {
       wall.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wall.setAttribute('normal', new THREE.Float32BufferAttribute(M, 3)); wall.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2)); wall.setIndex(I);
       const sides = edge(pageEdges(b).map); sides.side = sides.shadowSide = THREE.DoubleSide;
       const block = new THREE.Mesh(wall, sides); block.castShadow = true;
-      const first = new THREE.Mesh(geo.clone(), paper({color:'#efece2', shadowSide:THREE.DoubleSide}));  // 封面底下的第一頁
+      const first = new THREE.Mesh(geo.clone(), paper({color:b.clean ? '#ffffff' : '#efece2', shadowSide:THREE.DoubleSide}));  // 封面底下的第一頁
       lay(first.geometry, LIFT, cut.hs, cut.sk.map(s => s * w - w / 2), cut.sk.map(() => d), cut.sk.map(() => 0)); first.castShadow = true; g.add(first);
       // 封面是厚牛皮紙，另外一片，掀起來看得到厚度
-      const under = new THREE.Mesh(geo.clone(), kraft({color:'#b18b60', side:THREE.BackSide})), rim = new THREE.Mesh(rimGeo(LIFT), kraft({color:STOCK.cover.tone, side:THREE.DoubleSide}));
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(t, h), kraftMat('cs', {side:THREE.DoubleSide}));
+      const under = new THREE.Mesh(geo.clone(), kraft({color:b.clean ? '#ffffff' : '#b18b60', side:THREE.BackSide})), rim = new THREE.Mesh(rimGeo(LIFT), kraft({color:b.clean ? '#f6f5f2' : STOCK.cover.tone, side:THREE.DoubleSide}));
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(t, h), b.clean ? kraft({color:'#ffffff', side:THREE.DoubleSide}) : kraftMat('cs', {side:THREE.DoubleSide}));
       side.rotation.y = -Math.PI / 2; side.position.set(-w / 2 - .001, 0, t / 2);
       under.frustumCulled = rim.frustumCulled = false; rim.castShadow = true;
       g.add(block, under, rim, side); slab = {under:under.geometry, rim:rim.geometry};
@@ -1623,14 +1638,14 @@ function buildTable() {
       const pin = pins(false);
       g.add(m, pin); g.userData.pin = pin;
     }
-    const lie = b.up ? -Math.PI / 2 : 0; g.rotation.z = g.userData.z = lie + turnZ[i % 4]; g.userData.lie = lie; g.userData.up = up[i % 4];
+    const lie = b.up ? -Math.PI / 2 : 0; g.rotation.z = g.userData.z = lie + lean; g.userData.lie = lie; g.userData.up = high;
     table.group.add(g);
     // 感應區固定在原位，書拿起來晃動時才不會忽有忽無
     const zone = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.08, h * 1.04), plain);
-    zone.visible = false; zone.userData.book = b; zone.rotation.z = lie + turnZ[i % 4];
+    zone.visible = false; zone.userData.book = b; zone.rotation.z = lie + lean;
     table.group.add(zone);
-    table.books.push({...cut, b, g, geo, nest, pin:g.userData.pin, slab, bw:w, bh:h, t, thick:b.glue ? THICK + .006 : .125, mats:[mat], lift:-1, zone, w:(b.up ? h : w) + .5, h:(b.up ? w : h) + .5, up:0, rx:0, ry:0});
-    if (!b.glue) shot(`books/${b.id}/01.webp`, mat);
+    table.books.push({...cut, b, g, geo, nest, pin:g.userData.pin, slab, bw:w, bh:h, t, thick:b.glue ? t + .006 : b.pages < 8 ? .04 : .125, mats:[mat], lift:-1, zone, w:(b.up ? h : w) + .5, h:(b.up ? w : h) + .5, up:0, rx:0, ry:0});
+    if (!b.glue || b.clean) shot(`books/${b.id}/01.webp`, mat);
   });
 }
 // 一條剖面線：xs、zs 是紙經過的點，寫進第 j 條紙帶
@@ -1649,7 +1664,7 @@ function ribbon(geo, j, n, h, xs, zs) {
 }
 function curl(k, lift) {
   if (!k.nest) {  // 膠裝：只有封面掀起一點
-    const xs = [], zs = [], as = [], c = STOCK.cover.t;
+    const xs = [], zs = [], as = [], c = coverOf(k.b);
     let x = -k.bw / 2, z = k.t - c / 2 + .001;
     for (let i = 0; i <= LIFT; i++) {
       const s = k.sk[i], a = lift * .5 * Math.pow(s, .5), d = i && (s - k.sk[i - 1]) * k.bw;
@@ -1660,7 +1675,7 @@ function curl(k, lift) {
     return rimLay(k.slab.rim, LIFT, k.hs, xs, zs, as, c);
   }
   // 第 j 張（0 是封面）是一整張紙：從封底的書口走到摺線，再走到封面的書口
-  const puffy = .62 * (k.b.puffy || 1) + lift * 2.6, ease = s => s * s * (2 - s);  // 書背附近點要密一點，摺線才圓
+  const few = k.b.pages < 8, puffy = .62 * (k.b.puffy || 1) + lift * (few ? 1 : 2.6), ease = s => s * s * (2 - s);  // 書背附近點要密一點，摺線才圓
   const half = (rel, n, out) => {  // out：往外墊高多少
     const xs = [], zs = []; let x = 0, z = 0;
     for (let i = 0; i <= n; i++) {
@@ -1671,7 +1686,7 @@ function curl(k, lift) {
     const nip = .0016 * (1 - Math.abs(rel)) * NEST, fit = (k.bw - .012 - .005 * Math.abs(rel) - nip) / x;
     return [xs.map(v => nip + v * fit - k.bw / 2 - out * Math.max(0, 1 - v / .03)), zs.map((v, i) => v + out * Math.min(1, xs[i] / .03))];
   };
-  const air = j => j ? .82 * (1 - j / NEST) : 1, sag = Math.min(...half(-1, FOLD / 2, 0)[1]);
+  const air = j => few ? 1 : j ? .82 * (1 - j / NEST) : 1, sag = Math.min(...half(-1, FOLD / 2, 0)[1]);
   for (let j = 0; j < NEST; j++) {
     const [xd, zd] = half(-air(j), FOLD / 2, 0), [xu, zu] = half(air(j), FOLD / 2, 0);
     ribbon(k.nest, j, FOLD, k.bh, [...xd.toReversed(), ...xu.slice(1)], [...zd.toReversed(), ...zu.slice(1)].map(z => z - sag + .002));
@@ -1751,20 +1766,19 @@ function carry(e) {
   point(k.b); wake();
 }
 // 每件東西的重量（0 輕、1 重）：Cindy 那本又厚又實，手冊輕，信封紙最輕。越重拿起來越慢、離桌越低、拖的時候越有慣性
-const heft = b => b.glue ? 1 : b.sheet ? 0 : .3;
+const heft = b => b.clean ? .55 : b.glue ? 1 : b.pages < 8 ? .1 : b.sheet ? 0 : .3;
 function frameTable(dt) {
   let moving = false;
   const ease = calm ? 1 : 1 - Math.exp(-dt * 8);
   const go = (a, b, e = ease) => { const v = lerp(a, b, e); if (Math.abs(v - b) < .0006) return b; moving = true; return v; };
   // 照真實大小擺
-  // 上排信封紙和 MADE IN TAIWAN，下排四本小書，最右邊是包花紙；上翻的那本在上排右邊（位置照她自己排的）
-  const wide = camera.aspect > 1.3, rowsW = [0], rowsH = [0], upper = table.books.filter(k => k.b.up), order = ['bs', 'mit', ...upper, 'aw', 'ap', 'le', 'wp'].map(id => id.b ? id : table.books.find(k => k.b.id === id));
-  for (const k of order) {
-    if (k.b.id === 'aw' || !wide && k.b.id === 'le') {  // 窄畫面下排兩本一列
-      if (wide && !upper.length) rowsW[0] += k.w; rowsW.push(0) && rowsH.push(0); }
-    if (wide && k.b.id === 'wp') { k.row = 1; k.x = rowsW[1] + k.w * .47; continue; }
-    k.row = rowsW.length - 1; k.x = rowsW.at(-1) + k.w / 2; rowsW[k.row] += k.w; rowsH[k.row] = Math.max(rowsH[k.row], k.h || 2);
-  }
+  // 寬畫面兩排：上排信封紙、MADE IN TAIWAN、作品集、CV，下排五本小書。窄畫面四排
+  const wide = camera.aspect > 1.3, rows = wide ? [['bs', 'mit', 'pf', 'cv'], ['aw', 'ap', 'le', 'wp', 'ph']] : [['bs', 'mit'], ['pf', 'cv'], ['aw', 'ap', 'le'], ['wp', 'ph']];
+  const rowsW = rows.map(() => 0), rowsH = rows.map(() => 0), order = [];
+  rows.forEach((ids, row) => ids.forEach(id => {
+    const k = table.books.find(k => k.b.id === id); order.push(k);
+    k.row = row; k.x = rowsW[row] + k.w / 2; rowsW[row] += k.w; rowsH[row] = Math.max(rowsH[row], k.h || 2);
+  }));
   const total = rowsH.reduce((a, b) => a + b);
   const inOrder = [...table.books].sort((a, b) => a.top - b.top);
   for (const k of table.books) {
@@ -1920,9 +1934,10 @@ function label() {
   if (book.sheet) { $('where').textContent = `${sheet.photos.filter(k => !k.awayTo).length} of 5 tucked in`; return; }
   if (book.wall) { $('where').textContent = dayOf(book, wall.n); $('month').hidden = wall.n < book.wall - 1; $('back').disabled = !wall.n; $('lamp').textContent = wall.night ? 'daylight' : 'red light'; return; }
   const N = leaves.length, end = target === N;
-  const l = book.glue ? target * 2 : target * 2 - 4, r = l + 1;  // 膠裝那本照她的頁碼表：封面是 1
-  const spread = target === 1 && !book.glue ? 'title page' : target === N - 1 ? 'colophon' : l < 1 ? `P${r}` : `P${l}.${r}`;
-  const page = target === 1 || target === N - 1 ? spread : side === 'R' ? `P${r}` : l < 1 ? 'blank' : `P${l}`;
+  const l = book.glue || book.own ? target * 2 : target * 2 - 4, r = l + 1;  // 膠裝那本照她的頁碼表：封面是 1
+  const lone = !book.own && (target === 1 || target === N - 1);  // 只有一面有東西的跨頁
+  const spread = target === 1 && lone && !book.glue ? 'title page' : target === N - 1 && lone ? 'colophon' : l < 1 ? `P${r}` : `P${l}.${r}`;
+  const page = lone ? spread : side === 'R' ? `P${r}` : l < 1 ? 'blank' : `P${l}`;
   if (leaves[target]?.fTo) { $('where').textContent = 'fold-out'; return; }
   $('where').textContent = target === 0 ? 'cover' : end ? 'back cover' : single() ? page : spread;
 }
@@ -1941,18 +1956,18 @@ function turn(dir) {
   if (open?.more.length && (!single() || side === 'R') && (dir > 0 ? open.fTo < 1 : open.fTo > 0)) {  // 拉頁：先把第三折翻開
     open.fTo = dir > 0 ? 1 : 0; label(); return wake();
   }
-  if (single() && target > 1 && target < N - 1 && (dir > 0) === (side === 'L')) side = dir > 0 ? 'R' : 'L';
+  if (single() && target > (book.own ? 0 : 1) && target < N - (book.own ? 0 : 1) && (dir > 0) === (side === 'L')) side = dir > 0 ? 'R' : 'L';
   else {
     const t = clamp(target + dir, 0, N);
     if (t === target) return;
     for (const l of leaves) l.fTo = 0;
-    target = t; side = t === 1 ? 'R' : t === N - 1 ? 'L' : dir > 0 ? 'L' : 'R';
+    target = t; side = t === 1 && !book.own ? 'R' : t === N - 1 && !book.own ? 'L' : t === N ? 'L' : !t ? 'R' : dir > 0 ? 'L' : 'R';
     dress();
   }
   label(); wake();
 }
 function face() { yawTo = Math.round(yawTo / (2 * Math.PI)) * 2 * Math.PI; pitchTo = 0; pinch = 1; wake(); }
-function setZoom(on) { zoomed = on; if (!on && book.wall) { yawTo = 0; pitchTo = 0; } if (on) { side = target > 1 ? 'L' : 'R'; face(); } pinch = 1; label(); wake(); }
+function setZoom(on) { zoomed = on; if (!on && book.wall) { yawTo = 0; pitchTo = 0; } if (on) { side = target > (book.own ? 0 : 1) ? 'L' : 'R'; face(); } pinch = 1; label(); wake(); }
 
 $('zoom').onclick = () => { if (book.sheet && !zoomed) sheet.focus = 'paper'; setZoom(!zoomed); };
 $('month').onclick = () => goDay(0);
@@ -2140,7 +2155,7 @@ const aim = e => { const h = pick(e); point(h?.object.userData.book || null, h?.
 canvas.addEventListener('pointerdown', e => {
   if (!fingers.size && (tapped = behind(e))) return;  // 手指點的是文字
   if (table.on) aim(e); else if (book.sheet) feel(e);
-  if (!fingers.size) { travel = 0; grip = grab(e); hand = !table.on && book.glue ? reach(e) : null; table.drag = table.on ? lift(e) : null; }
+  if (!fingers.size) { travel = 0; grip = grab(e); hand = !table.on && book.glue && !book.clean ? reach(e) : null; table.drag = table.on ? lift(e) : null; }
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   canvas.setPointerCapture(e.pointerId);
   canvas.classList.add('held');
