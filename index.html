@@ -97,20 +97,20 @@ const BOOKS = [
     fly:{30:'#3c4a4c', 33:'#5f464b', 56:'#4c6691', 59:'#a17ca6', 62:'#9c956f'}},
   // rev：頁圖換過就加一，瀏覽器才不會拿到舊的。own：封面就是第一頁。clean：膠裝，但封面和內頁都是白紙。soft：翻頁時紙彎多少（她一本一本定的，沒寫是 1）。stiff：膠裝的小詩集，照她畫的線：書溝先陡，再慢慢彎下去，攤不平。hold：按住書頁可以慢慢翻、停在中間，點一下照樣翻完。up：上緣裝訂往上翻（頁圖逆時針轉 90 度存）。tilt：在桌上斜多少、高低多少
   {id:'pf', soft:.24, hold:true, own:true, clean:true, name:'作品集', en:'Portfolio', year:2026, pages:64, w:1.48, h:2.1, glue:true, peek:'13', tilt:[.07, -.02]},
-  {id:'wp', soft:.08, puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
+  {id:'wp', soft:.08, hold:true, puffy:1.05, name:'包花紙', en:'Wrapping Paper', year:2025, pages:24},
   {id:'ph', soft:.255, hold:true, rev:'?2', own:true, puffy:1.1, name:'包花紙', en:'Wrapping Paper (Photo Book)', year:2025, pages:36, w:1.05, h:1.48, tilt:[-.06, -.03], ajar:.09, peek:'09', wideText:true, bleed:['#2a2c3a','#c1b19b','#afa084','#0a76e5','#7b5e46','#664e37','#a36340','#f0d0b7'],
     about:['Wrapping Paper', 'Photo Books', '2025｜Print on paper｜36p｜A6 10.5×14.8cm｜First edition', '', 'A photo book of flowers at home, made from flower shop leftovers. About a year and a half of leftovers from working at a flower shop.']},
   // solo：上緣膠裝、只印單面，一張一張往上翻、翻到整本後面去
   {id:'ag', soft:.5, hold:true, own:true, clean:true, up:true, solo:true, name:'再見安芃家', en:"Goodbye An-peng's House", year:2024, pages:32, w:1.9, h:1.4, glue:true, peek:'02', tilt:[.05, .02], wideText:true,
     about:["Goodbye An-peng's House", 'Photo Book', '2024｜Print on paper｜32p｜14×19cm｜First edition of 3, reprinted 2025', '', 'These photographs come from Modern House: Ultralight, a home exhibition held at the end of 2024. Their subject is the private residence that hosted it, seen through the eyes of an exhibiting artist in the middle of installing, capturing (pressing the shutter on) the “objects” that lie between the “work” and the “aura of the work (before the work)”. They do not rely on “composition” to present what they photograph. There is only one composition: place the subject in the middle of the frame, even if the horizon tilts.']},
-  {id:'aw', soft:.08, puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
-  {id:'ap', soft:.08, puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
+  {id:'aw', soft:.08, hold:true, puffy:0.85, name:'謝幕', en:'Afterword', year:2023, pages:24},
+  {id:'ap', soft:.08, hold:true, puffy:1.2, name:'四月的展', en:'two squares', year:2023, pages:20},
   // wall：掛牆日曆的張數（含封面封底），圖檔 001 起，c 開頭的是兩倍清楚的整頁，zoom 時用
   {id:'cal', paid:true, name:'日曆', en:'Calendar, WANG, RU-XUAN', year:2023, wall:367,
     about:["Commissioning: Calendar＿WANG, RU‑XUAN Solo Exhibition '5th Floor, No.18' work", '2023｜Print on paper (367p)｜36×25cm']},
-  {id:'le', soft:.08, puffy:0.95, name:'關於髒掉的檸檬黃色', en:'About dirty (mistake) lemon yellow', year:2021, pages:20},
+  {id:'le', soft:.08, hold:true, puffy:0.95, name:'關於髒掉的檸檬黃色', en:'About dirty (mistake) lemon yellow', year:2021, pages:20},
   // dye：[封面, 內頁] 的紙色；內頁和四本小手冊一樣是白道林
-  {id:'rc', rev:'?2', soft:.3, own:true, clean:true, stiff:true, dye:['#f3eddd', '#fdfaf1'], name:'我坐在搖椅上', en:"I'm sitting in a rocking chair", year:2020, pages:64, w:.75, h:1.5, glue:true, peek:'05', wideText:true,
+  {id:'rc', rev:'?2', soft:.3, hold:true, own:true, clean:true, stiff:true, dye:['#f3eddd', '#fdfaf1'], name:'我坐在搖椅上', en:"I'm sitting in a rocking chair", year:2020, pages:64, w:.75, h:1.5, glue:true, peek:'05', wideText:true,
     about:["I'm sitting in a rocking chair", 'Poetry Zine', '2020｜Print on paper｜60p｜7.5×15cm｜Edition of about 25', '', 'A pocket book of Czech poems found at a bookstall, “Sedím v houpací židli” by Jaroslav Pospíšil, translated with Google’s photo translation.']},
 ];
 const W = .9, H = 1.5;            // 9 × 15 cm
