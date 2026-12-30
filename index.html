@@ -765,18 +765,20 @@ function puff(T, open) {
   return [sum(0), sum(1)];
 }
 // 單面印、上緣膠裝：翻過去的紙像往後梳的頭髮，從膠的地方先往上拱成一個蓬蓬的圓弧，再往後垂下來。
-// 後翻的紙繞在外面，弧比較大，用掉的紙比較長，所以垂在後面的一張比一張短，下緣像階梯一樣錯開
+// 一張紙 19 公分，長度固定：先花在圓弧上，剩下的才垂下來，所以越後翻、弧越大的，垂得越短。
+// 整疊膨起來也只有 2 公分左右。紙三三兩兩靠在一起，中間有寬窄不一的空氣，越往下越鬆開
 const swell = u => Math.PI * (1 + lerp(u, smooth(u), .35));
 const SWELL = Array.from({length:60}, (_, k) => -Math.sin(swell((k + .5) / 60)) / 60).reduce((a, b) => a + b);  // 弧長 1 的時候，前後有多寬
+const LOOSE = [0]; for (let i = 1; i < 64; i++) LOOSE.push(LOOSE[i - 1] + ([3, 7, 9, 14, 18, 20, 25, 29].includes(i % 32) ? .0088 + (i * 5 % 7) * .0009 : .0031 + (i * 3 % 5) * .0002));
 let sag = 0;  // 垂在後面的那一疊有多厚
 function padLine(l, i, v = .5) {
   const N = leaves.length, t = l.t, S = N * t, T = leaves.reduce((a, l) => a + l.p, 0), k0 = smooth(clamp(l.p * 1.6, 0, 1));
-  const front = S / 2 - (i + .5 - T) * t, root = S / 2 + (i + 1) * t * .25;
-  const wide = (N - T) * t + .13 + i * .0108 + ((i * 7 % 5) / 4 - .5) * .003, arc = wide / SWELL;  // 繞過剩下的那疊紙，再多留一點空氣
+  const front = S / 2 - (i + .5 - T) * t, root = S / 2 + (i + 1) * .0011;
+  const puff = LOOSE[i], wide = (N - T) * t + .025 + puff * .55, arc = wide / SWELL, lean = (.012 + puff * .45) / .42, stem = .012 + puff * .75;  // 繞過剩下的那疊紙；stem：先往上站起一小段才彎；過了弧再往外斜一點，慢慢垂直
   const [lag, twist] = limp(l), air = (N / 2 - i + T) * .0011 + ((i * 7 % 5) / 4 - .5) * .0016, fan = 1 + .005 * ((i * 13 % 7) / 6 - .5);
   const xs = [], zs = [], as = []; let x = 0, z = lerp(Math.min(front, S / 2 - t / 2), root, k0);
   for (let k = 0; k <= SEG; k++) {
-    const s = l.sk[k], u = s * bw / arc, over = u < 1 ? swell(u) : 2 * Math.PI + .05 * smooth(clamp((u - 1) * 2, 0, 1)), a = over * lead(l.p, s, v, lag, twist);
+    const s = l.sk[k], u = Math.max(0, s * bw - stem) / arc, over = u < 1 ? swell(u) - lean * smooth(u) : 2 * Math.PI - lean * Math.exp((stem + arc - s * bw) / .42), a = over * lead(l.p, s, v, lag, twist);
     if (k) { const d = (s - l.sk[k - 1]) * bw; x += Math.cos(a) * d; z += Math.sin(a) * d; }
     xs.push(x * lerp(fan, 1, k0)); zs.push(z + air * s * s * (1 - k0)); as.push(a);
   }
@@ -787,7 +789,7 @@ function shapePad() {
   const lines = leaves.map((l, i) => lineOf(l, i));
   leaves.forEach((l, i) => drape([[l.geo, 0]], SEG, l.hs, turning(l) ? Array.from({length:BANDS + 1}, (_, r) => lineOf(l, i, 1 - r / BANDS)) : [lines[i]], turning(l) ? l.rim.geometry : null, l.t));
   layBlock(lines);
-  sag = Math.max(0, ...leaves.map((l, i) => smooth(clamp(l.p * 2 - 1, 0, 1)) * ((N - T) * l.t + .15 + i * .0108 - S)));
+  sag = Math.max(0, ...leaves.map((l, i) => smooth(clamp(l.p * 2 - 1, 0, 1)) * ((N - T) * l.t + .04 + LOOSE[i] - S)));
   backbone.position.set(-.001, 0, 0); backbone.scale.set(S + .001, bh, 1); backbone.rotation.y = Math.PI / 2;
   body.rotation.z = -Math.PI / 2; body.position.set(0, bw / 2, 0);
   return 0;
